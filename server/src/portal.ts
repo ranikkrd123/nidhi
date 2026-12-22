@@ -9,6 +9,7 @@ import {dirname, resolve} from 'node:path';
 import {z} from 'zod';
 import {db} from './database.js';
 import {portalLoanRequestRouter} from './portal-loan-requests.js';
+import {portalProfileRouter} from './portal-profile.js';
 
 // Local development key, generated once with restricted permissions. Production requires a managed secret.
 const secretPath=resolve('data/portal-jwt-secret');
@@ -38,6 +39,8 @@ portal.get('/me',requireUser,(req:PortalRequest,res)=>{res.set('Cache-Control','
 portal.post('/logout',requireUser,(req:PortalRequest,res)=>{db.prepare('DELETE FROM portal_sessions WHERE id_hash=?').run(req.sessionHash);res.clearCookie(cookieName,{httpOnly:true,sameSite:'strict',secure:process.env.NODE_ENV==='production',path:'/'});res.json({ok:true});});
 portal.get('/tickets',requireUser,(req:PortalRequest,res)=>{const tickets=db.prepare('SELECT id,subject,message,status,created_at AS createdAt FROM portal_tickets WHERE user_id=? ORDER BY id DESC LIMIT 100').all(req.portalUser!.id);res.set('Cache-Control','no-store');res.json({tickets});});
 portal.post('/tickets',requireUser,(req:PortalRequest,res)=>{const parsed=ticketSchema.safeParse(req.body);if(!parsed.success){res.status(400).json({error:'Subject must be 3–120 characters and message 10–2000 characters.'});return;}const record=db.prepare('INSERT INTO portal_tickets(user_id,subject,message) VALUES (?,?,?)').run(req.portalUser!.id,parsed.data.subject,parsed.data.message);const ticket=db.prepare('SELECT id,subject,message,status,created_at AS createdAt FROM portal_tickets WHERE id=? AND user_id=?').get(record.lastInsertRowid,req.portalUser!.id);res.status(201).json({ticket});});
+// Profile management belongs to the portal account itself, so it is available wherever the portal is.
+portal.use('/profile',portalProfileRouter(requireUser));
 
 if(process.env.NODE_ENV==='development')portal.use('/identity-link-requests',customerLinkRequests(requireUser));
 // Loan requests follow the loan application routes, which are development-only.

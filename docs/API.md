@@ -267,3 +267,21 @@ A portal user may ask a branch for any amount without choosing a product.
 - Staff objects (`/api/staff/me`, `/api/staff/users`, the `201` body of `POST /api/staff/users`) carry `staffNo`. Portal user objects (`/api/portal/register`, `/login`, `/me`) carry `accountNo`, and the staff queue of portal loan requests shows the applicant's `accountNo`.
 - Customer records created by staff keep their existing automatic `CUS-` numbers.
 - The Add staff form can generate a 16-character password in the browser (secure random source; upper, lower, digit and symbol). After creation it shows the Staff ID, email and password once, with a copy button. The server stores only the password hash, so the password cannot be shown again. Changing the password at first sign-in is not enforced.
+
+## Portal profile management (schema 44)
+
+Page: `/portal/profile` (signed-in customers). The "Account details" card was removed from the portal dashboard; the sidebar has a "My profile" item.
+
+All routes act only on the signed-in portal account.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/portal/profile` | Profile, completeness, signed-in device count and the latest 20 history entries. |
+| `PUT /api/portal/profile` | Save `fullName`, `phone`, `dateOfBirth` (18 or older), `addressLine1`, `addressLine2`, `city`, `state`, `postalCode` (6-digit PIN). Empty text clears a field. `400 INVALID` lists `fields`. |
+| `POST /api/portal/profile/password` | `{currentPassword,newPassword}`. `403 PASSWORD` if the current password is wrong, `400 SAME`. Signs out other devices. |
+| `POST /api/portal/profile/email` | `{currentPassword,email}`. `403 PASSWORD`, `400 SAME`, `409 EMAIL_TAKEN`. Signs out other devices. |
+| `POST /api/portal/profile/sessions/sign-out-others` | Ends every other sign-in for this account. |
+
+Password and email changes are rate limited (15 attempts per 15 minutes). The Account ID cannot be changed.
+
+Tables: `portal_profiles` (one row per account, cannot be deleted) and `portal_profile_events` (history; rows cannot be changed or deleted). History names the fields that changed; it stores old and new values only for a name change, and masked addresses for an email change. Profile details are self-declared and are not identity verification.
