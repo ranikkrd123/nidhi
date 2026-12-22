@@ -63,3 +63,51 @@
  .staff-anchor{scroll-margin-top:64px}
 }
 @media(prefers-reduced-motion:reduce){.staff-sidebar{transition:none}}
+
+/* Roles and permissions settings */
+.role-notice{min-height:0;color:#0f6b4f;font-weight:600;font-size:14px;margin:0 0 4px}
+.role-notice:empty{display:none}
+.role-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px;align-items:start;margin-top:12px}
+.role-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.role-item{width:100%;display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;text-align:left;padding:12px 14px;border:1px solid #dde5e2;border-radius:12px;background:#fff;color:#12322b;cursor:pointer;font:inherit}
+.role-item:hover{border-color:#9fc4b8}
+.role-item.is-active{border-color:#0f6b4f;background:#eef7f3;box-shadow:inset 3px 0 0 #0f6b4f}
+.role-item:focus-visible,.role-link:focus-visible,.role-danger:focus-visible{outline:2px solid #0f6b4f;outline-offset:2px}
+.role-item-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.role-item small{grid-column:1/-1;color:#55706a;font-size:12px}
+.role-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e8eeec;color:#3d5650}
+.role-badge.custom{background:#dff1ea;color:#0b5a42}
+.role-editor{border:1px solid #dde5e2;border-radius:14px;padding:18px;background:#fff;min-width:0}
+.role-hint{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#f3f7f6;border-radius:10px;padding:10px 12px;margin-bottom:14px;color:#2a4841;font-size:14px}
+.role-hint span{flex:1;min-width:200px}
+.role-fields{display:grid;grid-template-columns:1fr 1.4fr;gap:14px;margin-bottom:6px}
+.role-fields label{display:grid;gap:6px;font-size:13px;font-weight:600;color:#2a4841}
+.role-fields input{padding:10px 12px;border:1px solid #cbd8d4;border-radius:10px;font:inherit;background:#fff;color:#12322b}
+.role-fields input:disabled{background:#f3f6f5;color:#55706a}
+.role-group{border:0;border-top:1px solid #e6eceb;margin:16px 0 0;padding:14px 0 0;min-width:0}
+.role-group legend{font-weight:700;color:#12322b;padding:0 8px 0 0;font-size:15px}
+.role-group legend .staff-muted{font-weight:500;font-size:12px;margin-left:6px}
+.role-group-actions{display:flex;gap:14px;margin:2px 0 8px}
+.role-link{background:none;border:0;padding:0;color:#0f6b4f;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:underline}
+.role-permissions{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 16px}
+.role-permission{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-radius:8px;cursor:pointer}
+.role-permission:hover{background:#f3f7f6}
+.role-permission.is-locked{cursor:default}
+.role-permission.is-locked:hover{background:none}
+.role-permission input{margin-top:3px;width:16px;height:16px;accent-color:#0f6b4f;flex:none}
+.role-permission span{display:grid;gap:1px;min-width:0}
+.role-permission b{font-weight:600;font-size:14px;color:#12322b}
+.role-permission small{font-size:12px;color:#55706a;font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.role-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid #e6eceb}
+.role-danger{display:inline-flex;gap:6px;align-items:center;background:#fff;border:1px solid #e3b4b4;color:#a02323;border-radius:10px;padding:8px 12px;font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.role-danger:disabled{opacity:.5;cursor:not-allowed}
+.role-confirm{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:#7a1c1c;font-weight:600}
+.role-history{margin-top:18px;border-top:1px solid #e6eceb;padding-top:12px}
+.role-history summary{cursor:pointer;font-weight:700;color:#12322b;padding:4px 0}
+.role-history td small{display:block;color:#55706a}
+@media (max-width:860px){.role-layout{grid-template-columns:1fr}.role-fields{grid-template-columns:1fr}}
+/* The shared muted greens are below 4.5:1 on white; use readable tones inside this panel. */
+#roles-permissions .staff-eyebrow{color:#2f6b47}
+#roles-permissions .staff-table-title p,#roles-permissions .staff-muted,#roles-permissions .staff-empty{color:#4a6157}
+#roles-permissions th{color:#4a6157}
+#roles-permissions td,#roles-permissions td small{color:#3f564c}
