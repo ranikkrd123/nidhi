@@ -1,4 +1,4 @@
-// The calculator and guide pages are staff-only. Checks, in a real browser on a temporary database,
+// The calculator pages are staff-only, and the old demo workspace addresses are gone. Checks, in a real browser on a temporary database,
 // that anonymous visitors and signed-in portal customers are stopped and that staff can use them.
 // Fictional data only. Run from the server folder: NIDHI_ROOT=<repo root> npx playwright test tests/tools-access-ui.spec.mjs
 import {test, expect} from 'playwright/test';
@@ -14,7 +14,8 @@ const base = 'http://127.0.0.1:5206';
 const children = [];
 const wait = async url => { for (let i = 0; i < 120; i++) { try { if ((await fetch(url)).ok) return; } catch {} await new Promise(r => setTimeout(r, 500)); } throw Error('timeout ' + url); };
 const stop = p => new Promise(r => { if (p.exitCode !== null || p.signalCode !== null) return r(); p.once('exit', r); p.kill(); setTimeout(r, 5000); });
-const paths = ['/tools', '/tools/fd', '/tools/rd', '/calculator', '/guide', '/workspace'];
+const paths = ['/tools', '/tools/fd', '/tools/rd', '/calculator'];
+const removed = ['/workspace', '/guide', '/customers', '/reports'];
 
 test.use({channel: process.env.PW_CHANNEL || undefined, viewport: {width: 1280, height: 900}});
 test.beforeAll(async () => {
@@ -54,7 +55,11 @@ test('tools pages are closed to the public and to portal customers, and open to 
 
     const page = await staff.newPage();
     expect((await page.request.post(`${base}/api/staff/login`, {data: {email: 'admin@finora.test', password: 'DemoAdmin!2026'}})).status()).toBe(200);
-    for (const path of paths) { await page.goto(base + path); await expect(page.getByRole('heading', {name: 'Staff sign-in required'})).toHaveCount(0); await expect(page.getByRole('link', {name: 'Customers', exact: true})).toBeVisible(); }
+    for (const path of paths) { await page.goto(base + path); await expect(page.getByRole('heading', {name: 'Staff sign-in required'})).toHaveCount(0); await expect(page.getByRole('navigation').getByRole('link', {name: 'Staff portal', exact: true})).toBeVisible(); await expect(page.getByRole('link', {name: 'Customers', exact: true})).toHaveCount(0); }
+    // The demo workspace is removed for everyone, staff included.
+    for (const path of removed) { await page.goto(base + path); await expect(page.getByRole('heading', {name: 'Page not found'})).toBeVisible(); }
+    expect((await page.request.get(`${base}/api/demo/summary`)).status()).toBe(404);
+    await page.goto(`${base}/staff`); await expect(page.getByText(/Development environment|fictional/i)).toHaveCount(0); await expect(page.getByRole('link', {name: 'Demo workspace'})).toHaveCount(0);
     await page.goto(`${base}/calculator`);
     const response = page.waitForResponse(r => r.url().endsWith('/api/calculators/emi') && r.request().method() === 'POST');
     await page.getByRole('button', {name: /Calculate/}).click();

@@ -230,7 +230,7 @@ export function LoanAccounts({staff}: {staff: Staff}) {
 
   return <main className="staff-dashboard applications-page">
     <div className="application-breadcrumb"><Link to="/staff"><ArrowLeft size={16}/> Staff workspace</Link><span>/</span> Loan accounts</div>
-    <div className="application-page-head"><div><div className="staff-eyebrow">LENDING OPERATIONS · DEVELOPMENT</div><h1>Loan accounts</h1><p>Pay out approved sanctions, follow each loan’s schedule and record repayments. Fictional data only.</p></div></div>
+    <div className="application-page-head"><div><div className="staff-eyebrow">LENDING OPERATIONS</div><h1>Loan accounts</h1><p>Pay out approved sanctions, follow each loan’s schedule and record repayments.</p></div></div>
     {!canRead ? <div className="staff-empty">You do not have permission to view loan accounts.</div> : <>
       {totals && <dl className="loan-acc-tiles is-page" aria-label="Loan account totals">
         <div><dt>Open loans</dt><dd>{totals.open}<small>{totals.count} {totals.count === 1 ? 'account' : 'accounts'} in total</small></dd></div>

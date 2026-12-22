@@ -28,13 +28,13 @@ Not production ready: no login, sessions, authorization, customer isolation, CSR
 The preview includes indicative EMI, FD and RD calculators. FD and RD assume monthly compounding; RD contributions occur at the end of each month. These are not customer accounts or contract quotes. See `docs/API.md` for limits and assumptions.
 
 ### Public frontend
-The development preview now opens the public homepage at `/`. The internal dashboard shell is at `/workspace`, and the portal information page is at `/portal`. The portal does not yet provide login or customer account access. Finora is a placeholder brand and the homepage image is AI-generated. Configure real company information and obtain regulatory review before launch.
+The development preview now opens the public homepage at `/`. The staff portal is at `/staff`, and the portal information page is at `/portal`. The portal does not yet provide login or customer account access. Finora is a placeholder brand and the homepage image is AI-generated. Configure real company information and obtain regulatory review before launch.
 
 ### Customer portal update
 `/portal` now supports development account registration, login, logout, profile viewing, and customer-scoped support tickets using SQLite. Use **test information only**. This is not production-ready and does not include email verification, password recovery, customer financial accounts, payments or staff replies. See the progress and API documentation for details.
 
-### Demo workspace
-`/workspace` now includes fictional, SQLite-backed customer, branch, employee, group and task directories. Records can be added, edited, deleted, searched, filtered and exported as CSV. Dashboard figures derive from those demo records. This sandbox is unauthenticated: **do not enter real customer, identity or financial data**. It is not a complete financial ERP. See `docs/COMPLETION-REPORT.md`.
+### Removed demo workspace
+The `/workspace` demo dashboard, its directories (`/customers`, `/branches`, `/employees`, `/groups`, `/tasks`, `/reports`), the `/guide` page and the `/api/demo` API were removed. Those addresses now show "Page not found". The staff calculators remain at `/tools` and `/calculator`. The old `demo_*` tables are left in existing databases, unused.
 
 ### Development staff portal
 Open `/staff`. Fictional admin: `admin@finora.test` / `DemoAdmin!2026`. A branch-limited account is `officer@finora.test` with the same demo password. These are publicly known **development-only** accounts; use test information only. This adds a staff directory and branch-scoped basic customer directory, not a complete ERP. The separate `/workspace` demo remains unauthenticated. See `docs/COMPLETION-REPORT.md`.

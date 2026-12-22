@@ -55,6 +55,8 @@ describe('role and permission settings', () => {
     expect(r.body.permissions.find((p: {code: string}) => p.code === 'customers.read').group).toBe('Customers & KYC');
     expect(r.body.permissions.find((p: {code: string}) => p.code === 'roles.manage').group).toBe('Staff & access');
     expect(r.body.permissions.every((p: {group: string}) => p.group !== 'Other')).toBe(true);
+    // Permissions of the removed demo workspace are no longer offered.
+    expect(r.body.permissions.some((p: {code: string}) => p.code.startsWith('workspace.'))).toBe(false);
     // Branch officers do not hold roles.read: the settings are not readable or writable for them.
     expect((await officer.get('/api/staff/roles')).status).toBe(403);
     expect((await create(officer, 'Fictional Sneaky', ['staff.read'])).status).toBe(403);

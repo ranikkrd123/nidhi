@@ -24,8 +24,8 @@ JSON `{ "amount":100000, "annualPercent":7, "months":12 }`. Amount is positive a
 
 Mutation endpoints require JSON and reject a mismatched `Origin` when supplied. Session tokens are validated against a revocable database row. Authentication attempts are rate-limited per process. This development implementation lacks email verification, password recovery, refresh rotation, complete audit/monitoring, hardened distributed rate limiting and production security review; it is not production-ready. Do not use real personal information.
 
-## Development demo workspace
-`GET /api/demo/summary` returns counts derived from SQLite and the latest 100 demo change records. `GET /api/demo/:kind`, `POST /api/demo/:kind`, `PUT /api/demo/:kind/:id`, and `DELETE /api/demo/:kind/:id` work for `customers`, `branches`, `employees`, `groups`, and `tasks`. POST/PUT accept `{name,reference,status,note}`; data and change history are written in one SQLite transaction. These endpoints are unauthenticated, disabled when NODE_ENV=production, and intended exclusively for fictional demo data. They are not real customer, HR, KYC or accounting systems.
+## Demo workspace (removed)
+The `/api/demo` routes were removed together with the `/workspace` pages; every `/api/demo/...` request returns 404. The `workspace.*` permissions remain in the database but grant nothing and are no longer offered in role settings.
 
 ## Staff and branch-scoped customer APIs (development)
 `POST /api/staff/login` accepts `{email,password}`; `GET /api/staff/me` returns current roles and permissions; `POST /api/staff/logout` revokes the session. `GET /api/staff/users` and `/users/:id` require `staff.read` and limit visibility to the assigned branch unless `staff.read.all` is granted. `GET /api/staff/configuration`, `POST /api/staff/users`, and `PATCH /api/staff/users/:id/access` require `staff.manage`. The latter revokes target sessions after role, status or branch changes. An administrator cannot modify their own access through this API. Development-only staff users are seeded at startup; never use these accounts in production.

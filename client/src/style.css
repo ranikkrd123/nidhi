@@ -26,3 +26,5 @@ footer{font-size:11px;color:#728982}
 /* Keep navigation reachable as modules are added. */
 .sidebar nav{overflow-y:auto;min-height:0;scrollbar-width:thin;flex:1}.sidebottom{flex-shrink:0}.navsection{margin-bottom:16px}
 @media(max-height:800px){.helpbox{display:none}.sidebar{padding-top:18px}.brand{padding-bottom:17px}.workspace{margin-bottom:17px}.status{margin-top:12px}}
+
+.app-loading{padding:120px 20px;text-align:center;color:#4f6a59;font-size:15px}

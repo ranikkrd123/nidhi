@@ -1,9 +1,0 @@
-import {createContext,useContext,useEffect,useState} from 'react';
-import {Link} from 'react-router-dom';
-import axios from 'axios';
-import {LockKeyhole,ArrowRight} from 'lucide-react';
-type Access={permissions:string[]};
-const Context=createContext<Access|null>(null);
-export function useWorkspaceAccess(){return useContext(Context)}
-/** Staff-only gate. `permission` null means any signed-in staff member; otherwise that permission is also required. */
-export function WorkspaceGate({required,permission='workspace.read',children}:{required:boolean;permission?:string|null;children:React.ReactNode}){const [state,setState]=useState<'loading'|'signedOut'|'forbidden'|'ready'>('loading');const [staff,setStaff]=useState<Access|null>(null);useEffect(()=>{let live=true;if(!required){setState('ready');return}setState('loading');axios.get('/api/staff/me').then(r=>{if(!live)return;setStaff(r.data.staff);setState(!permission||r.data.staff.permissions.includes(permission)?'ready':'forbidden')}).catch(()=>{if(live)setState('signedOut')});return()=>{live=false}},[required,permission]);if(!required)return <>{children}</>;if(state==='loading')return <div className="staff-empty staff-loading">Checking workspace access…</div>;if(state!=='ready')return <div className="content narrow"><section className="panel unavailable"><div className="empty-icon"><LockKeyhole size={22}/></div><h2>{state==='forbidden'?'Workspace access is restricted':'Staff sign-in required'}</h2><p>{state==='forbidden'?'Your account does not have permission to access this workspace.':'This page is for staff only. Sign in with your authorized staff account to continue.'}</p><Link className="btn-dark-custom" to="/staff">Open staff portal <ArrowRight size={16}/></Link></section></div>;return <Context.Provider value={staff}>{children}</Context.Provider>}

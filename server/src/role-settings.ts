@@ -15,7 +15,6 @@ const groups: [string, RegExp][] = [
   ['Loan applications & credit', /^(loan_applications|credit|portal_links|portal_loan_requests)\./],
   ['Sanctions', /^sanctions\./],
   ['Loan accounts', /^loan_accounts\./],
-  ['Demo workspace', /^workspace\./],
 ];
 export const permissionGroup = (code: string) => groups.find(([, pattern]) => pattern.test(code))?.[0] ?? 'Other';
 
@@ -82,7 +81,7 @@ function send(res: Response, error: unknown, fallback: string) {
 export function mountRoleSettings(router: Router, requireStaff: RequestHandler, requirePermission: (permission: string) => RequestHandler) {
   router.get('/roles', requireStaff, requirePermission('roles.read'), (req: StaffRequest, res) => {
     const actor = req.staff!;
-    const permissions = (db.prepare('SELECT code,description FROM permissions ORDER BY code').all() as {code: string; description: string | null}[]).map(p => ({code: p.code, description: p.description || '', group: permissionGroup(p.code)}));
+    const permissions = (/* workspace.* belonged to the removed demo workspace and no longer grants anything, so it is not offered. */ db.prepare("SELECT code,description FROM permissions WHERE code NOT LIKE 'workspace.%' ORDER BY code").all() as {code: string; description: string | null}[]).map(p => ({code: p.code, description: p.description || '', group: permissionGroup(p.code)}));
     res.json({roles: visibleRoles(actor.companyId), permissions, groups: [...groups.map(([title]) => title), 'Other'].filter(title => permissions.some(p => p.group === title)), canManage: actor.permissions.includes('roles.manage'), grantable: actor.permissions, ownRoles: actor.roles});
   });
 

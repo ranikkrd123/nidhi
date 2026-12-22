@@ -5,7 +5,6 @@ import rateLimit from 'express-rate-limit';
 import {db} from './database.js';
 import cookieParser from 'cookie-parser';
 import {portal} from './portal.js';
-import {demo} from './demo.js';
 import {staffRouter, requireStaff} from './staff.js';
 import {z} from 'zod';
 import {indicativeEmi, indicativeFd, indicativeRd} from './calculations.js';
@@ -17,7 +16,6 @@ if(process.env.TRUST_PROXY)app.set('trust proxy',Number(process.env.TRUST_PROXY)
  app.use(helmet()); app.use(express.json({limit:'16kb'})); app.use(cookieParser()); app.use('/api',rateLimit({windowMs:60000,limit:process.env.NODE_ENV==='test'?1000:120,standardHeaders:true,legacyHeaders:false}));
 app.use('/api/portal',portal);
 app.use('/api/staff',staffRouter);
-app.use('/api/demo',demo);
 app.get('/api/health',(_req,res)=>{try{db.prepare('SELECT 1').get(); res.json({status:'ok',database:'connected',engine:'sqlite',schemaVersion:db.pragma('user_version',{simple:true})});}catch{res.status(503).json({status:'not_ready',database:'unavailable'});}});
 // Calculators are internal staff tools: every calculator endpoint requires a staff session.
 app.use('/api/calculators',requireStaff);
