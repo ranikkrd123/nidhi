@@ -1,0 +1,12 @@
+ALTER TABLE demo_records ADD COLUMN company_id INTEGER REFERENCES companies(id);
+ALTER TABLE demo_records ADD COLUMN branch_id INTEGER REFERENCES branches(id);
+ALTER TABLE demo_audit ADD COLUMN company_id INTEGER REFERENCES companies(id);
+ALTER TABLE demo_audit ADD COLUMN branch_id INTEGER REFERENCES branches(id);
+CREATE INDEX ix_demo_scope ON demo_records(company_id,branch_id,kind);
+CREATE INDEX ix_demo_audit_scope ON demo_audit(company_id,branch_id,id DESC);
+UPDATE demo_records SET company_id=(SELECT id FROM companies WHERE legal_name='Finora Demo Institution' ORDER BY id LIMIT 1),branch_id=(SELECT b.id FROM branches b JOIN companies c ON c.id=b.company_id WHERE c.legal_name='Finora Demo Institution' AND b.code='DEMO-N' ORDER BY b.id LIMIT 1) WHERE company_id IS NULL AND branch_id IS NULL;
+UPDATE demo_audit SET company_id=(SELECT company_id FROM demo_records WHERE id=demo_audit.record_id),branch_id=(SELECT branch_id FROM demo_records WHERE id=demo_audit.record_id) WHERE company_id IS NULL AND branch_id IS NULL;
+INSERT INTO permissions(code,description) VALUES ('workspace.read','Read assigned branch demo records'),('workspace.read.all','Read demo records across the institution'),('workspace.write','Modify permitted demo records');
+INSERT INTO role_permissions(role_id,permission_id) SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='ADMIN' AND p.code IN ('workspace.read','workspace.read.all','workspace.write');
+INSERT INTO role_permissions(role_id,permission_id) SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='BRANCH_OFFICER' AND p.code IN ('workspace.read','workspace.write');
+INSERT INTO role_permissions(role_id,permission_id) SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='VIEWER' AND p.code='workspace.read';

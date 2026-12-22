@@ -1,0 +1,11 @@
+ALTER TABLE customer_kyc_documents ADD COLUMN revision_group TEXT;
+ALTER TABLE customer_kyc_documents ADD COLUMN revision_number INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE customer_kyc_documents ADD COLUMN supersedes_id INTEGER REFERENCES customer_kyc_documents(id);
+UPDATE customer_kyc_documents SET revision_group='legacy-'||id WHERE revision_group IS NULL;
+CREATE UNIQUE INDEX ix_kyc_revision ON customer_kyc_documents(revision_group,revision_number);
+CREATE TABLE kyc_required_document_rules(company_id INTEGER NOT NULL REFERENCES companies(id),document_type TEXT NOT NULL,PRIMARY KEY(company_id,document_type));
+CREATE TABLE customer_kyc_resubmissions(id INTEGER PRIMARY KEY,document_id INTEGER NOT NULL REFERENCES customer_kyc_documents(id),requested_by INTEGER NOT NULL REFERENCES users(id),reason TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX ix_kyc_resubmission_document ON customer_kyc_resubmissions(document_id,id DESC);
+CREATE TABLE customer_photos(customer_id INTEGER PRIMARY KEY REFERENCES customers(id),document_id INTEGER NOT NULL REFERENCES customer_kyc_documents(id),associated_by INTEGER NOT NULL REFERENCES users(id),associated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+INSERT INTO permissions(code,description) VALUES ('kyc.documents.history','Access historical document revisions'),('kyc.rules.manage','Manage required document rules');
+INSERT INTO role_permissions(role_id,permission_id) SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='ADMIN' AND p.code IN ('kyc.documents.history','kyc.rules.manage');

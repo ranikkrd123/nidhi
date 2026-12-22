@@ -1,0 +1,48 @@
+{
+  "name": "server",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "test": "vitest run src",
+    "test:e2e": "node tests/customer-browser.mjs && node tests/customer-workflows.mjs && node tests/loan-products-browser.mjs",
+    "test:loan-multiprocess": "node tests/loan-provenance-multiprocess.mjs",
+    "test:application-multiprocess": "node tests/loan-application-multiprocess.mjs",
+    "test:application-exposure": "node tests/loan-application-exposure.mjs",
+    "test:application-browser": "node tests/loan-applications-browser.mjs",
+    "test:application-gate": "playwright test tests/loan-application-gate.spec.mjs --workers=1 --reporter=line"
+  },
+  "dependencies": {
+    "argon2": "^0.41.1",
+    "better-sqlite3": "^12.11.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "decimal.js": "^10.6.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
+    "mysql2": "^3.12.0",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^22.10.5",
+    "@types/supertest": "^7.2.1",
+    "playwright": "^1.66.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^4.1.12"
+  }
+}

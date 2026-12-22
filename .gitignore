@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+*.log
+
+server/data/
+
+# Database export: contains account emails and password hashes
+database/nidhi_db.sql
+test-results/

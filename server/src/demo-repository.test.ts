@@ -1,0 +1,11 @@
+import {beforeAll,afterAll,describe,it,expect} from 'vitest';
+import {mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import type {StaffIdentity} from './staff-repository.js';
+let repository:typeof import('./demo-repository.js').demoRepository;let database:typeof import('./database.js').db;let actor:StaffIdentity;let dir:string;
+beforeAll(async()=>{dir=mkdtempSync(join(tmpdir(),'finora-demo-test-'));process.env.SQLITE_PATH=join(dir,'test.sqlite');database=(await import('./database.js')).db;const seed=await import('./staff-seed.js');await seed.seedDevelopmentStaff();seed.assignLegacyDemoScope();actor=(await import('./staff-repository.js')).staffRepo.get(1)!;repository=(await import('./demo-repository.js')).demoRepository;});
+afterAll(()=>{database.close();rmSync(dir,{recursive:true,force:true})});
+describe('demo repository (isolated SQLite)',()=>{
+ it('seeds synthetic demo records',()=>expect(repository.list('customers',actor).length).toBe(3));
+ it('persists creates and updates, maintains history, and deletes only targeted records',()=>{const before=repository.list('customers',actor).length;const made=repository.create('customers',{name:'Test Example',reference:'T-1',status:'Active',note:'Synthetic'},actor);expect(made).toBeDefined();expect(repository.list('customers',actor).length).toBe(before+1);const changed=repository.update('customers',made!.id,{name:'Changed Example',reference:'T-2',status:'Under review',note:''},actor);expect(changed?.name).toBe('Changed Example');expect(repository.get('branches',made!.id,actor)).toBeUndefined();expect(repository.remove('customers',made!.id,actor)).toBe(true);expect(repository.get('customers',made!.id,actor)).toBeUndefined();expect(repository.list('customers',actor).length).toBe(before);const events=repository.audit(actor) as {recordId:number;action:string}[];expect(events.filter(x=>x.recordId===made!.id).map(x=>x.action)).toEqual(['deleted','updated','created']);});
+ it('returns missing for updates or deletions of nonexistent records',()=>{expect(repository.update('tasks',999999,{name:'Missing',reference:'',status:'Open',note:''},actor)).toBeUndefined();expect(repository.remove('tasks',999999,actor)).toBe(false)});
+});

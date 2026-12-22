@@ -1,0 +1,35 @@
+# Task 08A.1 — actual-day configuration and verification
+
+## Status
+
+The administrator UI now supports the requested actual-day configuration, saving, reopening, previewing and comparing stored revisions. The existing experimental calculation engine remains in place, with an additive explicit-first-date option. **The calculations are not independently approved or validated for actual lending**, and this is not production or regulatory approval. No loan, disbursement, repayment, fee/tax calculation, overdue processing or accounting transaction is created.
+
+## Implementation
+
+- Form has an explicit LEGACY_MONTHLY / ACTUAL_DAYS_V1 selector; changing mode asks for confirmation and warns that term numbers will be interpreted under the new mode. Existing legacy JSON is not migrated or silently changed; legacy mode is represented by the absence of `scheduleMode` in stored historical data.
+- Actual-day form exposes flat/daily reducing, annual/monthly nominal input, ACT/360 or 365, five repayment frequencies, min/max/default installment counts, one-period/after-days/explicit first date, interest-only grace, optional default preview start date, explicit holiday dates and NONE/PREVIOUS/NEXT adjustment. Simple daily accrual and no compounding are explicit. Date defaults are illustrative configuration, not operational loan dates.
+- Detail presents readable financial settings and current/pending status; authorized managers with cross-branch read can select two revisions to compare, including creator/reviewer IDs and timestamps. Raw audit details remain available in expandable history; financial revision comparison does not rely on reading JSON. The initial draft may point to a pending revision, which is labeled PENDING rather than approved.
+- Preview displays installment number, due date, opening principal (first is backend total principal; subsequent values are previous backend closing balance), principal, interest, payment, closing balance, backend totals, assumptions and revision identity/state. Experimental warning is prominent.
+- Existing API is compatible: `tenureMonths` for legacy and `installmentCount` for actual-day, or historical `months` interpreted by stored mode; multiple or wrong-mode term fields are rejected. The stored historical configuration still uses minTenure/maxTenure/defaultTenure, interpreted by its existing mode, and is not rewritten. GET revision comparison requires `loan_products.manage` plus `loan_products.read.all` and product scope. Detailed API notes are in `docs/API.md`.
+- No schema migration or data reset. Modified files: `client/src/LoanProducts.tsx`; `server/src/loan-product-schema.ts`, `loan-preview.ts`, `loan-products.ts`, `loan-preview.test.ts`, `staff.test.ts`; `server/tests/loan-products-browser.mjs`; `docs/API.md`; this report.
+
+## Formula and reference calculations
+
+Simple interest per period = applicable principal × annual nominal rate / 100 × actual elapsed days / basis. Applicable principal is original principal for flat and opening balance for daily reducing. Monthly nominal input is multiplied by 12; no compounding. Interest is rounded half-up to paise each period. After interest-only grace, equal principal is rounded half-up, and the final principal settles the residual. Due dates are anchored, month-end clamped, and then adjusted only for explicitly listed holidays; interest uses adjusted dates. Weekends are not holidays unless listed. Colliding/non-increasing adjusted dates, invalid dates, impossible rounded schedules and grace count >= installments are rejected.
+
+The following hand-worked arithmetic was independently calculated from the described formula, not by invoking the application as the reference. It is a check of the chosen convention, **not independent professional or external-standard validation**:
+
+1. Reducing, ₹1,000, 12% annual, ACT/365, two equal principal installments from 2024-01-31, no holidays: 29 days to leap-day gives 1,000 × 0.12 × 29 / 365 = ₹9.534246... → ₹9.53. After ₹500 principal, 31 days gives 500 × 0.12 × 31 / 365 = ₹5.095890... → ₹5.10. Total interest ₹14.63; principal ₹1,000; payable ₹1,014.63.
+2. Flat, ₹1,000, 1% monthly nominal = 12% annual nominal, ACT/360, same dates: 1,000 × 0.12 × 29 / 360 = ₹9.666... → ₹9.67; 1,000 × 0.12 × 31 / 360 = ₹10.333... → ₹10.33. Interest ₹20.00; payable ₹1,020.00. Flat interest continues on original principal after repayment.
+
+## Tests and security
+
+- Backend: **48 tests passed** across all server test files. Includes all five repayment frequencies, monthly and annual rates, ACT bases, leap and month-end dates, previous/next consecutive holidays, date collisions, grace boundaries, zero rate, invalid dates/rates/counts, explicit first date, and small/large amounts.
+- Deterministic generated-combination property checks verify principal reconciliation and nonnegative balances using integer paise arithmetic; they explicitly expect rejection when rounded equal-principal schedules cannot be valid. These are not randomized fuzzing or a formal proof.
+- Integration tests verify unauthenticated/unauthorized access, branch restrictions, maker self-approval denial, pending revision not changing the authorized preview, exact preview revision IDs, approval by another user, old configuration preserved through revisions API, and term-field validation. The application API never changes historical configuration JSON, though the SQLite schema does not claim database-level tamper-proof immutability.
+- All three existing browser suites passed. The expanded loan scenario creates an actual-day product, saves and reopens it, previews holiday adjustment, gets independent approval, edits and independently approves a new revision, compares old and new rates, checks mobile view/form/preview, restarts the server and verifies persistence. Browser mobile coverage is a functional viewport check, not exhaustive visual/accessibility certification. Customer tests emitted expected missing-photo 404s; scanner fixture is not a real scanner. A first combined browser attempt was interrupted and left processes holding ports; after cleanup, the complete suite passed. The final tightened loan comparison assertion was rerun and passed.
+- Full build passed, with existing Vite large-bundle and Zod annotation warnings. `npm audit` and `npm audit --omit=dev` both reported 0 vulnerabilities when run.
+
+## Unsupported / remaining limitations
+
+Fees and tax are stored but never calculated. Actual-day preview rejects configurations containing fees. Penalties are not applied. Additional compounding, EMI conventions, automatic weekend calendars, regulatory interpretations, institution-specific validation and independent professional reference verification remain unsupported or blocked. Mobile visual and accessibility testing for the new loan screens is not exhaustive. Existing real malware scanner, KYC/legal, key custody and audit-integrity limitations remain. No production-readiness or actuarial/regulatory approval is claimed.

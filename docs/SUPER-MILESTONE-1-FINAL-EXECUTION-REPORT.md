@@ -1,0 +1,42 @@
+# Super-milestone 1 final execution — PARTIAL, NOT ACCEPTED
+
+## Module status
+| Module | Result | Actual status |
+|---|---|---|
+| A: configurable sanction approval | PARTIAL | Branch policy configuration, immutable revision history and UI added. Policies are explicitly inactive and not consumed or enforced by the review workflow. No final sanction approval exists. Existing assigned-checker return/reject/cancel remains. |
+| B: immutable approved sanction | FAIL | No approved sanction record, reference or supersession workflow exists. |
+| C: verified customer ownership | PARTIAL | Existing invitation issue/claim/revoke foundation remains unverified. It does not grant customer access. No independent verification provider, delivery provider, provider integration boundary, verified ownership relationship or ownership-confirmation flow was implemented. |
+| D: customer offer | FAIL | No issue, expiry, customer offer or schedule access exists. |
+| E: acceptance/decline | FAIL | No customer decision or consent evidence exists. |
+| F: private sanction PDF | FAIL | No approved-sanction letter generation, storage or authorization exists. |
+| G: frontend | PARTIAL | Real configuration screen and existing draft/review and unverified-link screens work. Approval, approved-sanction, verified-ownership, offer, decision and PDF screens do not exist. |
+| H: security/testing | PARTIAL | Tests below cover the implemented foundation only. Full fictional approval-to-PDF journey and required approval/acceptance security properties cannot be demonstrated. |
+
+## What was changed
+Created `server/migrations/031_sanction_approval_policies.sql`: append-only SQLite policy revisions with company, branch, revision, JSON snapshot, reason, author and timestamp. Revision row is also the audit evidence; there is no separate audit table or tamper-proof guarantee. New permission `sanctions.policy.manage` is initially assigned to ADMIN. `server/src/database.ts` registers migration 031, and `server/src/sanction-policies.ts` implements the new endpoints. `server/src/loan-applications.ts` mounts them inside the existing development-only router. No production/unset environment guard was changed.
+
+Created `client/src/SanctionPolicies.tsx` and integrated it into `client/src/LoanApplications.tsx`. Authorized staff can load, edit and save their branch's inactive configuration, with a visible inactive warning and revision history. The policy captures ascending principal thresholds, ordered approval levels, eligible role and permission per level and number of distinct approvers required. Maker/checker is stored as mandatory. This is only a representation, not approval enforcement. The first threshold must be zero. No default institution policy, effective date, governance approval or actual threshold selection is implemented. Policy role permission membership is checked on saving, but the identity and current eligibility of individual future checkers are not selected or validated because there is no final approval flow.
+
+Updated `server/src/loan-applications.test.ts`, `server/src/loan-application-migration.test.ts`, `server/tests/loan-application-gate.spec.mjs`, `server/tests/loan-application-exposure.mjs`, `server/tests/loan-provenance-multiprocess.mjs` and `server/tests/loan-application-multiprocess.mjs` for tests and schema expectations. Updated `docs/API.md` and created this report.
+
+## New API and permissions
+- `GET /api/staff/loan-applications/sanction-approval-policy` — list current branch's revisions and available roles/permissions.
+- `POST /api/staff/loan-applications/sanction-approval-policy` — append inactive revision using `expectedRevision`, `reason`, and `bands`. Stale revision: 409. Invalid policy: 400.
+- Both require authenticated staff with `loan_applications.read`, `customers.read`, `sanctions.read` and `sanctions.policy.manage`; writes revalidate session, staff and permissions under a SQLite immediate transaction. Branch and company come from staff identity, not caller input. Responses do not enable final approval. Existing endpoints are documented in `docs/API.md`.
+
+## Ownership, offer, decision and PDF
+No customer is independently verified by this work. Invitation possession and email equality are not identity proof. Existing portal claims remain requests only, without customer or financial access. A real independent verification and delivery provider plus authenticated confirmation and revocation policy are still required, and no provider has been integrated or simulated. There is no offer/acceptance workflow or PDF storage/authorization to describe. No staff proxy is represented as customer acceptance. No digital signature claim is made.
+
+## Verification performed
+- `npm test`: **108/108 registered Vitest cases** passed. One new policy request-level case has multiple assertions: authentication/permission denial, threshold/role validation, version conflicts, immutability, no APPROVED decision bypass and injected insert failure. The injected failure tests no row inserted, not a separate audit rollback. Existing link tests remain request-level tests.
+- `npm run test:application-gate -w server`: **12/12 registered Playwright cases** passed. One new actual browser journey edits and saves a two-level inactive policy and verifies the resulting database row. Earlier browser cases cover internal review and unverified invitation claims, not final approval or verified ownership. An initial run had 11/12 because the test expected lowercase text; the assertion was corrected and the full suite passed.
+- `npm run test:application-exposure -w server`: passed; explicitly checks new policy route unauthenticated in development and absent when production or NODE_ENV unset. This is exposure testing, not a production-readiness assessment.
+- `npm run test:loan-multiprocess -w server`: passed independent-process concurrent policy creation with one 201 and one 409, plus prior invitation-claim and product-revision races. Product revision approval is not sanction approval.
+- `npm run test:application-multiprocess -w server`: passed prior internal review submission/return/reject races and product/application concurrency tests; no final sanction approval was attempted.
+- Server and client builds passed. Client still reports existing Zod annotation and bundle-size warnings. Automated tests use fictional data only; scoped automated axe checks for earlier identity panels are not an accessibility certification.
+- Migration fixture explicitly snapshots representative v30 customer, application, draft, review, portal user, link request/event and claim-audit rows, applies 031, compares snapshots and runs foreign-key check. Development database was observed read-only at `user_version=31`, foreign-key violations 0, after automatic migration. No reset was performed; no complete pre/post snapshot of the existing development database was taken.
+
+## NOT TESTED / remaining blockers
+Actual multi-level sanction approval, independent final checkers and maker separation at approval, wrong checker/company/branch final approval, duplicate/final approval idempotency, approval-vs-cancellation and approval races, final revalidation, expiry transition, approved-record immutability and correction, independent verified customer ownership and revocation, secure invitation delivery, account takeover resistance, offers, unauthorized customer denial for offers, customer decision and consent, expired/cancelled/superseded offers, decision races and rollback, PDF content verification/private storage/access, and complete staff-to-customer browser journey are not implemented or tested. Policy management cross-company/branch isolation has not been independently exercised with a suitably privileged second-branch/company actor. The precise identity provider, its verification evidence and secure delivery mechanism remain external dependencies; simply providing one will not complete the unimplemented internal flows.
+
+The earlier draft validation still fails closed for unsupported product fees/charges, nonmonthly products, required KYC/documents and unsupported eligibility controls. Existing internal review is not an approved sanction. No disbursement, collection, transfers, settlement, cash receipt, ledger posting or loan closure was added. SQLite development controls are not tamper-proof; no production or legal/regulatory readiness is claimed.
