@@ -251,3 +251,12 @@ Limits of this version: one full pay-out per sanction; monthly products without 
 Customer portal: each item of `GET /api/portal/loan-requests` now also carries `loanAccount` (or `null`): `{accountNo, principal, totalInterest, disbursedOn, status, outstanding, overdue, totalPaid, nextDue, schedule[], payments[]}`. It contains no staff names, remarks or reversal reasons. `application.stage` gains `DISBURSED` and `REPAID`. The link from a portal account to a loan is the staff decision that converted that account's request for a customer record.
 
 Database: tables `loan_disbursement_requests`, `loan_disbursement_decisions`, `loan_accounts`, `loan_account_installments`, `loan_repayments`, `loan_repayment_allocations`, `loan_repayment_reversals` and two sequence tables. All seven record tables refuse UPDATE and DELETE. Triggers also enforce maker-checker, branch membership, one open request and one account per sanction, no over-allocation of a receipt or an installment, and newest-first second-person reversal, independently of the API. Each action appends a `loan_application_audit` row.
+
+## Open portal loan requests (schema 42)
+
+A portal user may ask a branch for any amount without choosing a product.
+
+- `GET /api/portal/loan-requests/options` now lists every active branch, including branches with no products, and adds `openRequests: {name, minTenure: 1, maxTenure: 360, termKind: "MONTHS"}`.
+- `POST /api/portal/loan-requests` accepts a body without `productId` and `revisionId` (both or neither). Without them the request is stored with no product, product name "Any suitable loan", any amount above zero (up to 12 digits and 2 decimals) and a term of 1 to 360 months. With them, the product's limits apply as before. Items carry `openRequest: true|false`. The limit of 3 open requests covers both kinds.
+- `POST /api/staff/loan-applications/portal-requests/:id/convert` for an open request additionally requires `productId`, `principal` and `termCount`: the product and the amount and term staff agreed with the applicant. The application is created through the normal rules, so they must fit the product (`409 TERMS`); a missing value is `400 PRODUCT`, an unknown product `404 PRODUCT`. The request row keeps what the applicant asked for. For a request that names its product these fields are refused (`400 INVALID`).
+- Migration 042 rebuilds `portal_loan_requests` (product columns become optional) and `portal_loan_request_events`, copying every row unchanged and recreating the same indexes and triggers.

@@ -79,9 +79,12 @@ describe('customer portal loan requests', () => {
   it('offers only active approved products of each branch and requires a portal session', async () => {
     const r = await applicant.get(`${portalBase}/options`);
     expect(r.status).toBe(200);
-    expect(r.body.branches).toHaveLength(1);
-    expect(r.body.branches[0]).toMatchObject({branchId: 1, institution: 'Finora Demo Institution'});
-    expect(r.body.branches[0].products).toEqual([{productId, revisionId, name: 'Fictional Personal Loan', category: 'Personal Loan', description: 'Fictional product', currency: 'INR', minAmount: '1000.00', maxAmount: '100000.00', minTenure: 3, maxTenure: 36, termKind: 'MONTHS', annualRate: '12', interestMethod: 'FLAT'}]);
+    // Every active branch is listed, because any of them can take an open request; only branch 1 offers a product.
+    expect(r.body.branches.map((b: {branchId: number; products: unknown[]}) => [b.branchId, b.products.length]).sort()).toEqual([[1, 1], [2, 0]]);
+    expect(r.body.openRequests).toEqual({name: 'Any suitable loan', minTenure: 1, maxTenure: 360, termKind: 'MONTHS'});
+    const north = r.body.branches.find((b: {branchId: number}) => b.branchId === 1);
+    expect(north).toMatchObject({branchId: 1, institution: 'Finora Demo Institution'});
+    expect(north.products).toEqual([{productId, revisionId, name: 'Fictional Personal Loan', category: 'Personal Loan', description: 'Fictional product', currency: 'INR', minAmount: '1000.00', maxAmount: '100000.00', minTenure: 3, maxTenure: 36, termKind: 'MONTHS', annualRate: '12', interestMethod: 'FLAT'}]);
     for (const path of ['/options', '']) expect((await request(app).get(portalBase + path)).status).toBe(401);
     await rejected(() => request(app).post(portalBase).send(body()), 401);
     // A staff session is not a portal session.
@@ -242,8 +245,58 @@ describe('customer portal loan requests', () => {
     const made = (await submit(applicant)).body.request;
     db.prepare("UPDATE loan_products SET status='INACTIVE' WHERE id=?").run(productId);
     await rejected(() => convert(officer, made.id), 409, 'REVISION');
-    expect((await applicant.get(`${portalBase}/options`)).body.branches).toEqual([]);
+    expect((await applicant.get(`${portalBase}/options`)).body.branches.every((b: {products: unknown[]}) => b.products.length === 0)).toBe(true);
     expect((await decline(officer, made.id, 'Fictional: product withdrawn')).status).toBe(200);
+  });
+
+  it('accepts an open request for any amount without a product, and nothing else changes', async () => {
+    const open = (overrides: Record<string, unknown> = {}) => { const {productId: _p, revisionId: _r, ...rest} = body(overrides); return applicant.post(portalBase).send(rest); };
+    // Far above the product's 100000.00 limit, with paise, and a term no product offers.
+    const idempotencyKey = key();
+    const made = await open({principal: '7654321.05', termCount: 240, idempotencyKey}); expect(made.status).toBe(201);
+    expect(made.body.request).toMatchObject({reference: 'PLR-0000001', productName: 'Any suitable loan', openRequest: true, principal: '7654321.05', termCount: 240, status: 'SUBMITTED'});
+    expect(one('SELECT product_id,product_revision_id,product_name,principal FROM portal_loan_requests')).toEqual({product_id: null, product_revision_id: null, product_name: 'Any suitable loan', principal: '7654321.05'});
+    expect(count('portal_loan_request_events')).toBe(1); expect(count('loan_applications')).toBe(0);
+    // Replays once; a product request is unaffected and still bound by its limits.
+    expect((await open({principal: '7654321.05', termCount: 240, idempotencyKey})).status).toBe(200);
+    await rejected(() => open({principal: '99.00', termCount: 240, idempotencyKey}), 409, 'CONFLICT');
+    await rejected(() => submit(applicant, {principal: '7654321.05'}), 400, 'TERMS');
+    expect((await submit(applicant)).body.request).toMatchObject({openRequest: false, productName: 'Fictional Personal Loan'});
+    // Small amounts are fine too; a branch with no products can be asked.
+    expect((await open({principal: '1', termCount: 1, branchId: 2})).status).toBe(201);
+    // Still refused: no amount, half a product, an unknown or inactive branch.
+    await rejected(() => open({principal: '0'}), 400, 'TERMS');
+    await rejected(() => open({principal: '10.005'}), 400, 'INVALID');
+    await rejected(() => open({termCount: 361}), 400, 'INVALID');
+    await rejected(() => applicant.post(portalBase).send({...body(), revisionId: undefined}), 400, 'INVALID');
+    await rejected(() => open({branchId: 99999}), 404, 'NOT_FOUND');
+    db.prepare("UPDATE branches SET status='INACTIVE' WHERE id=2").run();
+    await rejected(() => open({branchId: 2}), 404, 'NOT_FOUND');
+    // The limit on open requests applies to both kinds together.
+    await rejected(() => open({principal: '500'}), 409, 'LIMIT');
+  });
+
+  it('converts an open request only with a product, amount and term chosen by staff', async () => {
+    const {productId: _p, revisionId: _r, ...rest} = body({principal: '7654321.05', termCount: 240});
+    const made = (await applicant.post(portalBase).send(rest)).body.request;
+    const queue = (await officer.get(`${staffBase}/portal-requests`)).body.requests;
+    expect(queue[0]).toMatchObject({id: made.id, openRequest: true, productId: null, productName: 'Any suitable loan', principal: '7654321.05'});
+    const go = (extra: Record<string, unknown>) => officer.post(`${staffBase}/portal-requests/${made.id}/convert`).send({expectedSequence: 1, customerId, applicationDate: '2026-12-22', ...extra});
+    await rejected(() => go({}), 400, 'PRODUCT');
+    await rejected(() => go({productId, principal: '50000'}), 400, 'PRODUCT');
+    await rejected(() => go({productId: 99999, principal: '50000', termCount: 24}), 404, 'PRODUCT');
+    // What the applicant asked for is outside the product; staff must agree something the product allows.
+    await rejected(() => go({productId, principal: '7654321.05', termCount: 240}), 409, 'TERMS');
+    await rejected(() => go({productId, principal: '50000', termCount: 240}), 409, 'TERMS');
+    const done = await go({productId, principal: '50000.5', termCount: 24}); expect(done.status).toBe(201);
+    expect(one('SELECT product_id,principal,term_count,purpose,status FROM loan_applications WHERE id=?', done.body.application.id)).toEqual({product_id: productId, principal: '50000.50', term_count: 24, purpose: 'Fictional home repair', status: 'DRAFT'});
+    // The request keeps what was asked; the applicant sees it was accepted for processing.
+    expect(one('SELECT status,principal,term_count,product_id,application_id FROM portal_loan_requests WHERE id=?', made.id)).toEqual({status: 'CONVERTED', principal: '7654321.05', term_count: 240, product_id: null, application_id: done.body.application.id});
+    expect((await applicant.get(portalBase)).body.requests[0]).toMatchObject({status: 'CONVERTED', openRequest: true, principal: '7654321.05', application: {stage: 'OPENED'}});
+    // A request that names its product cannot have its terms replaced at conversion.
+    const named = (await submit(applicant)).body.request;
+    await rejected(() => officer.post(`${staffBase}/portal-requests/${named.id}/convert`).send({expectedSequence: 1, customerId, applicationDate: '2026-12-22', productId, principal: '50000', termCount: 24}), 400, 'INVALID');
+    expect((await convert(officer, named.id)).status).toBe(201);
   });
 
   it('declines with a mandatory reason that the applicant can read', async () => {

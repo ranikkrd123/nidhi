@@ -48,14 +48,16 @@ test('customer sends loan requests from the portal and staff convert or decline 
     await customer.goto(`${base}/portal`); await customer.getByRole('heading', {name: 'Welcome, Fictional.'}).waitFor();
     const finances = customer.getByRole('region', {name: 'Your finances'});
     await expect(finances.getByText('No loans or applications yet')).toBeVisible();
-    // Only one branch is offered, so the message names it.
-    await expect(finances.getByText('When North Demo Branch opens an application from your loan request, you can follow it here.')).toBeVisible();
+    // Two demo branches take requests, so no single branch can be named yet.
+    await expect(finances.getByText('When the branch you apply to opens an application from your loan request, you can follow it here.')).toBeVisible();
     await expect(finances.getByRole('heading', {name: 'Not available yet'})).toBeVisible();
     for (const name of ['Deposits', 'Statements']) await expect(finances.locator('.feature-row').filter({hasText: name})).toBeVisible();
     // Customer: open the form from the sidebar; empty submit shows field errors and sends nothing.
     await customer.goto(`${base}/portal`); await customer.getByRole('heading', {name: 'Welcome, Fictional.'}).waitFor();
     await customer.getByRole('complementary', {name: 'Customer navigation'}).getByRole('link', {name: 'Apply for a loan'}).click();
     const card = customer.getByRole('region', {name: 'Apply for a loan'});
+    await expect(card.getByLabel('Loan product')).toBeDisabled();
+    await card.getByRole('combobox').first().selectOption({label: 'North Demo Branch — Finora Demo Institution'});
     await expect(card.getByLabel('Loan product')).toHaveValue(String(productId));
     await expect(card.getByLabel('Product limits')).toContainText('3 to 36 months');
     await card.getByRole('button', {name: 'Send loan request'}).click();
@@ -146,6 +148,43 @@ test('customer sends loan requests from the portal and staff convert or decline 
     await expect(finances).not.toContainText('Fictional internal remark'); await expect(finances).not.toContainText('Demo Administrator');
     expect(await serious(customer, '[aria-label="Your finances"]')).toEqual([]);
     if (shots) { await finances.scrollIntoViewIfNeeded(); await finances.screenshot({path: join(shots, 'finances-card.png')}); }
+    // Open request: any amount, no product. A branch without products offers only this.
+    await card.getByRole('combobox').first().selectOption({label: 'Central Demo Branch — Finora Demo Institution'});
+    await expect(card.getByLabel('Loan product')).toHaveValue('open');
+    await card.getByRole('combobox').first().selectOption({label: 'North Demo Branch — Finora Demo Institution'});
+    await card.getByLabel('Loan product').selectOption({label: 'Not sure — any amount, let the branch advise'});
+    await expect(card.getByRole('note')).toContainText('Ask for any amount and term.');
+    await expect(card.getByLabel('Product limits')).toHaveCount(0);
+    await card.getByLabel('Amount requested').fill('2500000'); await card.getByLabel(/^Term/).fill('120'); await card.getByLabel('Purpose of the loan').fill('Fictional shop expansion');
+    await card.getByLabel(/I confirm these details/).check(); await card.getByRole('button', {name: 'Send loan request'}).click();
+    await expect(card.getByRole('status')).toContainText('Request PLR-0000004 received.');
+    const mineOpen = card.getByRole('listitem').filter({hasText: 'PLR-0000004'});
+    await expect(mineOpen).toContainText('Any suitable loan'); await expect(mineOpen).toContainText('₹25,00,000.00 over 120 periods');
+    expect(await serious(customer, '[aria-label="Apply for a loan"]')).toEqual([]);
+    // Staff convert it by choosing the product and the agreed amount and term.
+    await queue.getByLabel('Show').selectOption('SUBMITTED');
+    const openItem = queue.getByRole('listitem').filter({hasText: 'PLR-0000004'});
+    await expect(openItem).toContainText('No product chosen by the applicant'); await expect(openItem).toContainText('₹25,00,000.00');
+    await openItem.getByRole('button', {name: 'Convert PLR-0000004 to application'}).click();
+    const create = openItem.getByRole('button', {name: 'Create draft application'});
+    await openItem.getByLabel('Customer record').selectOption({label: 'Fictional Matching Customer · PLR-UI-1'});
+    await expect(create).toBeDisabled(); // a product must be chosen
+    await expect(openItem.getByLabel('Agreed amount (₹)')).toHaveValue('2500000.00');
+    await openItem.getByLabel('Loan product').selectOption({label: 'Fictional Personal Loan · PLR-UI'});
+    await expect(openItem).toContainText('This product allows ₹1,000.00 to ₹1,00,000.00 over 3 to 36 periods.');
+    await create.click();
+    await expect(queue.getByRole('alert')).toContainText('outside the limits of the chosen product');
+    // The form stays open with what was entered; correct the amount and term.
+    await openItem.getByLabel('Agreed amount (₹)').fill('90000'); await openItem.getByLabel('Agreed term').fill('36');
+    if (shots) await queue.screenshot({path: join(shots, 'open-request-convert.png')});
+    await openItem.getByRole('button', {name: 'Create draft application'}).click();
+    await expect(queue.getByRole('status')).toContainText('Draft application LAPP-0000002 created from PLR-0000004.');
+    expect(await serious(staff, '#portal-loan-requests')).toEqual([]);
+    const openCheck = new Database(env.SQLITE_PATH, {readonly: true});
+    try {
+      expect(openCheck.prepare("SELECT product_id,principal,term_count,status FROM portal_loan_requests WHERE reference='PLR-0000004'").get()).toEqual({product_id: null, principal: '2500000.00', term_count: 120, status: 'CONVERTED'});
+      expect(openCheck.prepare("SELECT principal,term_count,purpose,status FROM loan_applications WHERE reference='LAPP-0000002'").get()).toEqual({principal: '90000.00', term_count: 36, purpose: 'Fictional shop expansion', status: 'DRAFT'});
+    } finally { openCheck.close(); }
     // Mobile: no sideways scrolling.
     await customer.setViewportSize({width: 390, height: 844}); await customer.reload(); await card.scrollIntoViewIfNeeded();
     expect(await customer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);

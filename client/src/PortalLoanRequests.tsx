@@ -11,6 +11,8 @@ const amount = (value: string, currency = 'INR') => { const n = Number(value); r
 const statusLabel: Record<string, string> = {SUBMITTED: 'Under review', WITHDRAWN: 'Withdrawn', DECLINED: 'Declined', CONVERTED: 'Accepted for processing'};
 const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `key-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`);
 const moneyPattern = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/;
+/** Select value for a request that names no product: any amount, the branch picks the product. */
+const OPEN = 'open';
 
 export function PortalLoanRequests() {
   const [branches, setBranches] = useState<Branch[] | null>(null);
@@ -35,7 +37,8 @@ export function PortalLoanRequests() {
 
   const branch = branches?.find(b => String(b.branchId) === branchId);
   const product = branch?.products.find(p => String(p.productId) === productId);
-  useEffect(() => { if (branch && !branch.products.some(p => String(p.productId) === productId)) setProductId(branch.products.length === 1 ? String(branch.products[0].productId) : ''); }, [branchId, branches]);
+  const openRequest = !!branch && productId === OPEN;
+  useEffect(() => { if (branch && productId !== OPEN && !branch.products.some(p => String(p.productId) === productId)) setProductId(branch.products.length === 0 ? OPEN : branch.products.length === 1 ? String(branch.products[0].productId) : ''); }, [branchId, branches]);
   // A new attempt gets a new key; an identical retry after a lost response reuses it and is not duplicated.
   useEffect(() => { key.current = newKey(); }, [branchId, productId, principal, term, purpose, phone]);
 
@@ -43,25 +46,27 @@ export function PortalLoanRequests() {
   const problems = useMemo(() => {
     const p: Record<string, string> = {};
     if (!branch) p.branch = 'Choose a branch.';
-    if (!product) p.product = 'Choose a loan product.';
+    if (!product && !openRequest) p.product = 'Choose a loan product, or ask for any amount.';
     if (!moneyPattern.test(principal.trim())) p.principal = 'Enter an amount using digits, with up to 2 decimal places.';
+    else if (Number(principal) <= 0) p.principal = 'Enter an amount greater than zero.';
     else if (product && (Number(principal) < Number(product.minAmount) || Number(principal) > Number(product.maxAmount))) p.principal = `Enter an amount between ${amount(product.minAmount, product.currency)} and ${amount(product.maxAmount, product.currency)}.`;
     if (!/^\d{1,3}$/.test(term.trim())) p.term = 'Enter the term as a whole number.';
     else if (product && (Number(term) < product.minTenure || Number(term) > product.maxTenure)) p.term = `Enter a term between ${product.minTenure} and ${product.maxTenure}.`;
+    else if (!product && (Number(term) < 1 || Number(term) > 360)) p.term = 'Enter a term between 1 and 360 months.';
     if (purpose.trim().length < 3) p.purpose = 'Tell us what the loan is for (at least 3 characters).';
     if (!/^[0-9+() -]{0,20}$/.test(phone.trim())) p.phone = 'Use digits, spaces, +, ( ) or - only (up to 20 characters).';
     if (!consent) p.consent = 'Please confirm the declaration.';
     return p;
-  }, [branch, product, principal, term, purpose, phone, consent]);
+  }, [branch, product, openRequest, principal, term, purpose, phone, consent]);
   const show = (field: string) => (touched && problems[field] ? <small className="loan-field-error" id={`loan-${field}-error`}>{problems[field]}</small> : null);
   const invalid = (field: string) => (touched && problems[field] ? {'aria-invalid': true as const, 'aria-describedby': `loan-${field}-error`} : {});
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setTouched(true); setNotice(''); setError('');
-    if (Object.keys(problems).length || !branch || !product || lock.current) return;
+    if (Object.keys(problems).length || !branch || (!product && !openRequest) || lock.current) return;
     lock.current = true; setBusy(true);
     try {
-      const r = await axios.post('/api/portal/loan-requests', {branchId: branch.branchId, productId: product.productId, revisionId: product.revisionId, principal: principal.trim(), termCount: Number(term), purpose: purpose.trim(), contactPhone: phone.trim(), consent: true, idempotencyKey: key.current});
+      const r = await axios.post('/api/portal/loan-requests', {branchId: branch.branchId, ...(product ? {productId: product.productId, revisionId: product.revisionId} : {}), principal: principal.trim(), termCount: Number(term), purpose: purpose.trim(), contactPhone: phone.trim(), consent: true, idempotencyKey: key.current});
       setNotice(`Request ${r.data.request.reference} received. This is not a loan approval or offer; the branch will review it.`);
       setPrincipal(''); setTerm(''); setPurpose(''); setPhone(''); setConsent(false); setTouched(false);
       await load();
@@ -82,17 +87,18 @@ export function PortalLoanRequests() {
     <p className="link-notice" role="status">{notice}</p>
     {branches === null ? <p className="loan-muted">Loading loan products…</p>
       : unavailable ? <p className="loan-muted">Loan requests are not available in this environment.</p>
-      : branches.length === 0 ? <p className="loan-muted">No loan products are open for requests right now. Please check again later.</p>
+      : branches.length === 0 ? <p className="loan-muted">No branch is accepting loan requests right now. Please check again later.</p>
       : open >= maxOpen ? <p className="loan-muted">You have {open} open requests, which is the maximum. Withdraw one or wait for a decision before sending another.</p>
       : <form className="loan-form" onSubmit={submit} noValidate>
         <div className="loan-grid">
           <label>Branch<select value={branchId} onChange={e => setBranchId(e.target.value)} {...invalid('branch')}><option value="">Select a branch</option>{branches.map(b => <option key={b.branchId} value={b.branchId}>{b.branchName} — {b.institution}</option>)}</select>{show('branch')}</label>
-          <label>Loan product<select value={productId} onChange={e => setProductId(e.target.value)} disabled={!branch} {...invalid('product')}><option value="">{branch ? 'Select a product' : 'Choose a branch first'}</option>{branch?.products.map(p => <option key={p.productId} value={p.productId}>{p.name}</option>)}</select>{show('product')}</label>
+          <label>Loan product<select value={productId} onChange={e => setProductId(e.target.value)} disabled={!branch} {...invalid('product')}><option value="">{branch ? 'Select a product' : 'Choose a branch first'}</option>{branch?.products.map(p => <option key={p.productId} value={p.productId}>{p.name}</option>)}{branch && <option value={OPEN}>Not sure — any amount, let the branch advise</option>}</select>{show('product')}</label>
         </div>
         {product && <dl className="loan-terms" aria-label="Product limits"><div><dt>Amount</dt><dd>{amount(product.minAmount, product.currency)} to {amount(product.maxAmount, product.currency)}</dd></div><div><dt>Term</dt><dd>{product.minTenure} to {product.maxTenure} {termWord}</dd></div>{product.annualRate && <div><dt>Indicative rate</dt><dd>{product.annualRate}% a year{product.interestMethod ? ` (${product.interestMethod.toLowerCase().replace(/_/g, ' ')})` : ''}</dd></div>}{product.category && <div><dt>Type</dt><dd>{product.category}</dd></div>}</dl>}
+        {openRequest && <p className="loan-open-note" role="note">Ask for any amount and term. The branch will choose a suitable loan product and may agree a different amount or term with you.</p>}
         <div className="loan-grid">
           <label>Amount requested<input inputMode="decimal" autoComplete="off" value={principal} onChange={e => setPrincipal(e.target.value)} placeholder={product ? `For example ${Number(product.minAmount)}` : 'Amount'} {...invalid('principal')}/>{show('principal')}</label>
-          <label>Term ({termWord})<input inputMode="numeric" autoComplete="off" value={term} onChange={e => setTerm(e.target.value)} placeholder={product ? `${product.minTenure} to ${product.maxTenure}` : 'Term'} {...invalid('term')}/>{show('term')}</label>
+          <label>Term ({termWord})<input inputMode="numeric" autoComplete="off" value={term} onChange={e => setTerm(e.target.value)} placeholder={product ? `${product.minTenure} to ${product.maxTenure}` : openRequest ? '1 to 360' : 'Term'} {...invalid('term')}/>{show('term')}</label>
         </div>
         <label>Purpose of the loan<textarea rows={3} maxLength={500} value={purpose} onChange={e => setPurpose(e.target.value)} placeholder="What will you use the loan for?" {...invalid('purpose')}/>{show('purpose')}</label>
         <label>Contact phone (optional)<input type="tel" autoComplete="tel" maxLength={20} value={phone} onChange={e => setPhone(e.target.value)} {...invalid('phone')}/>{show('phone')}</label>

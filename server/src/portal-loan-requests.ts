@@ -14,15 +14,17 @@ import type {StaffIdentity} from './staff-repository.js';
 const MAX_OPEN_REQUESTS = 3;
 const money = z.string().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/);
 const submitInput = z.object({
-  branchId: z.number().int().positive(), productId: z.number().int().positive(), revisionId: z.number().int().positive(),
+  branchId: z.number().int().positive(), productId: z.number().int().positive().optional(), revisionId: z.number().int().positive().optional(),
   principal: money, termCount: z.number().int().min(1).max(360), purpose: z.string().trim().min(3).max(500),
   contactPhone: z.string().trim().regex(/^[0-9+() -]{0,20}$/).default(''), consent: z.literal(true),
   idempotencyKey: z.string().regex(/^[A-Za-z0-9-]{16,64}$/),
-}).strict();
+}).strict().refine(x => (x.productId === undefined) === (x.revisionId === undefined));
+/** Shown wherever a request has no product: the applicant asked for an amount and left the product to the branch. */
+export const OPEN_REQUEST_NAME = 'Any suitable loan';
 const sequenceInput = z.object({expectedSequence: z.number().int().positive()}).strict();
 const declineInput = z.object({expectedSequence: z.number().int().positive(), reason: z.string().trim().min(3).max(300)}).strict();
 const isoDate = z.string().refine(s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s);
-const convertInput = z.object({expectedSequence: z.number().int().positive(), customerId: z.number().int().positive(), applicationDate: isoDate}).strict();
+const convertInput = z.object({expectedSequence: z.number().int().positive(), customerId: z.number().int().positive(), applicationDate: isoDate, productId: z.number().int().positive().optional(), principal: money.optional(), termCount: z.number().int().min(1).max(360).optional()}).strict();
 
 class RequestError extends Error { constructor(public status: number, public code: string, message: string) { super(message); } }
 const fail = (status: number, code: string, message: string): never => { throw new RequestError(status, code, message); };
@@ -48,7 +50,7 @@ function offers(branchId?: number): Offer[] {
 }
 const termKind = (config: ProductConfig) => config.scheduleMode === 'ACTUAL_DAYS_V1' ? 'INSTALLMENTS' : 'MONTHS';
 
-type Row = {id: number; companyId: number; reference: string; portalUserId: number; branchId: number; productId: number; productRevisionId: number; productName: string; principal: string; termCount: number; purpose: string; contactPhone: string; idempotencyKey: string; status: string; sequence: number; applicationId: number | null; createdAt: string; updatedAt: string};
+type Row = {id: number; companyId: number; reference: string; portalUserId: number; branchId: number; productId: number | null; productRevisionId: number; productName: string; principal: string; termCount: number; purpose: string; contactPhone: string; idempotencyKey: string; status: string; sequence: number; applicationId: number | null; createdAt: string; updatedAt: string};
 const columns = 'r.id,r.company_id AS companyId,r.reference,r.portal_user_id AS portalUserId,r.branch_id AS branchId,r.product_id AS productId,r.product_revision_id AS productRevisionId,r.product_name AS productName,r.principal,r.term_count AS termCount,r.purpose,r.contact_phone AS contactPhone,r.idempotency_key AS idempotencyKey,r.status,r.sequence,r.application_id AS applicationId,r.created_at AS createdAt,r.updated_at AS updatedAt';
 const byId = (id: number) => db.prepare(`SELECT ${columns} FROM portal_loan_requests r WHERE r.id=?`).get(id) as Row | undefined;
 const event = (requestId: number, sequence: number, action: string, actor: {portal?: number; staff?: number}, reason = '') =>
@@ -87,7 +89,7 @@ function forApplicant(row: Row) {
   const branch = db.prepare('SELECT b.name,c.legal_name AS institution FROM branches b JOIN companies c ON c.id=b.company_id WHERE b.id=?').get(row.branchId) as {name: string; institution: string};
   const declined = row.status === 'DECLINED' ? db.prepare("SELECT reason FROM portal_loan_request_events WHERE request_id=? AND action='DECLINED'").get(row.id) as {reason: string} | undefined : undefined;
   const application = row.applicationId ? db.prepare('SELECT reference FROM loan_applications WHERE id=?').get(row.applicationId) as {reference: string} : undefined;
-  return {id: row.id, reference: row.reference, branchName: branch.name, institution: branch.institution, productName: row.productName, principal: row.principal, termCount: row.termCount, purpose: row.purpose, contactPhone: row.contactPhone, status: row.status, sequence: row.sequence, declineReason: declined?.reason ?? null, applicationReference: application?.reference ?? null, application: row.applicationId ? applicationProgress(row.applicationId).progress : null, loanAccount: row.applicationId ? applicationProgress(row.applicationId).account : null, createdAt: utc(row.createdAt), updatedAt: utc(row.updatedAt)};
+  return {id: row.id, reference: row.reference, branchName: branch.name, institution: branch.institution, productName: row.productName, openRequest: row.productId === null, principal: row.principal, termCount: row.termCount, purpose: row.purpose, contactPhone: row.contactPhone, status: row.status, sequence: row.sequence, declineReason: declined?.reason ?? null, applicationReference: application?.reference ?? null, application: row.applicationId ? applicationProgress(row.applicationId).progress : null, loanAccount: row.applicationId ? applicationProgress(row.applicationId).account : null, createdAt: utc(row.createdAt), updatedAt: utc(row.updatedAt)};
 }
 
 export function portalLoanRequestRouter(requireUser: RequestHandler) {
@@ -97,7 +99,7 @@ export function portalLoanRequestRouter(requireUser: RequestHandler) {
   r.get('/options', (_req, res) => {
     const branches = db.prepare("SELECT b.id,b.name,c.legal_name AS institution FROM branches b JOIN companies c ON c.id=b.company_id WHERE b.status='ACTIVE' ORDER BY c.legal_name,b.name").all() as {id: number; name: string; institution: string}[];
     const all = offers();
-    res.json({maxOpenRequests: MAX_OPEN_REQUESTS, branches: branches.map(b => ({branchId: b.id, branchName: b.name, institution: b.institution, products: all.filter(o => o.branchId === b.id).map(o => ({productId: o.productId, revisionId: o.revisionId, name: o.config.name || 'Loan product', category: o.config.category || '', description: o.config.description || '', currency: o.config.currency || 'INR', minAmount: new Decimal(o.config.minAmount).toFixed(2), maxAmount: new Decimal(o.config.maxAmount).toFixed(2), minTenure: o.config.minTenure, maxTenure: o.config.maxTenure, termKind: termKind(o.config), annualRate: o.config.annualRate ?? null, interestMethod: o.config.interestMethod ?? null}))})).filter(b => b.products.length > 0)});
+    res.json({maxOpenRequests: MAX_OPEN_REQUESTS, branches: branches.map(b => ({branchId: b.id, branchName: b.name, institution: b.institution, products: all.filter(o => o.branchId === b.id).map(o => ({productId: o.productId, revisionId: o.revisionId, name: o.config.name || 'Loan product', category: o.config.category || '', description: o.config.description || '', currency: o.config.currency || 'INR', minAmount: new Decimal(o.config.minAmount).toFixed(2), maxAmount: new Decimal(o.config.maxAmount).toFixed(2), minTenure: o.config.minTenure, maxTenure: o.config.maxTenure, termKind: termKind(o.config), annualRate: o.config.annualRate ?? null, interestMethod: o.config.interestMethod ?? null}))})), openRequests: {name: OPEN_REQUEST_NAME, minTenure: 1, maxTenure: 360, termKind: 'MONTHS'}});
   });
 
   r.get('/', (req: PortalRequest, res) => {
@@ -115,21 +117,31 @@ export function portalLoanRequestRouter(requireUser: RequestHandler) {
         const principal = new Decimal(input.principal).toFixed(2);
         const prior = db.prepare(`SELECT ${columns} FROM portal_loan_requests r WHERE r.portal_user_id=? AND r.idempotency_key=?`).get(userId, input.idempotencyKey) as Row | undefined;
         if (prior) {
-          const same = prior.branchId === input.branchId && prior.productId === input.productId && prior.principal === principal && prior.termCount === input.termCount && prior.purpose === input.purpose && prior.contactPhone === input.contactPhone;
+          const same = prior.branchId === input.branchId && prior.productId === (input.productId ?? null) && prior.principal === principal && prior.termCount === input.termCount && prior.purpose === input.purpose && prior.contactPhone === input.contactPhone;
           if (!same) fail(409, 'CONFLICT', 'This request was already submitted with different details.');
           return {request: forApplicant(prior), replayed: true};
         }
-        const offer = offers(input.branchId).find(o => o.productId === input.productId);
-        if (!offer) return fail(404, 'NOT_FOUND', 'This product is not available at the selected branch.');
-        if (offer.revisionId !== input.revisionId) fail(409, 'CHANGED', 'This product was updated. Review its current terms and submit again.');
         const amount = new Decimal(principal);
-        if (amount.lte(0) || amount.lt(offer.config.minAmount) || amount.gt(offer.config.maxAmount) || input.termCount < offer.config.minTenure || input.termCount > offer.config.maxTenure) fail(400, 'TERMS', 'The amount or term is outside the limits of this product.');
+        if (amount.lte(0)) fail(400, 'TERMS', 'Enter an amount greater than zero.');
+        // With a product the request must fit its limits; without one any amount may be asked for and staff choose the product later.
+        let offer: {companyId: number; productId: number | null; revisionId: number | null; name: string};
+        if (input.productId === undefined) {
+          const branch = db.prepare("SELECT company_id AS companyId FROM branches WHERE id=? AND status='ACTIVE'").get(input.branchId) as {companyId: number} | undefined;
+          if (!branch) return fail(404, 'NOT_FOUND', 'This branch is not available.');
+          offer = {companyId: branch.companyId, productId: null, revisionId: null, name: OPEN_REQUEST_NAME};
+        } else {
+          const found = offers(input.branchId).find(o => o.productId === input.productId);
+          if (!found) return fail(404, 'NOT_FOUND', 'This product is not available at the selected branch.');
+          if (found.revisionId !== input.revisionId) fail(409, 'CHANGED', 'This product was updated. Review its current terms and submit again.');
+          if (amount.lt(found.config.minAmount) || amount.gt(found.config.maxAmount) || input.termCount < found.config.minTenure || input.termCount > found.config.maxTenure) fail(400, 'TERMS', 'The amount or term is outside the limits of this product.');
+          offer = {companyId: found.companyId, productId: found.productId, revisionId: found.revisionId, name: found.config.name || 'Loan product'};
+        }
         if ((db.prepare("SELECT count(*) n FROM portal_loan_requests WHERE portal_user_id=? AND status='SUBMITTED'").get(userId) as {n: number}).n >= MAX_OPEN_REQUESTS) fail(409, 'LIMIT', `You can have at most ${MAX_OPEN_REQUESTS} open loan requests. Withdraw one or wait for a decision.`);
         db.prepare('INSERT INTO portal_loan_request_sequences(company_id,last_value) VALUES (?,0) ON CONFLICT(company_id) DO NOTHING').run(offer.companyId);
         db.prepare('UPDATE portal_loan_request_sequences SET last_value=last_value+1 WHERE company_id=?').run(offer.companyId);
         const n = (db.prepare('SELECT last_value FROM portal_loan_request_sequences WHERE company_id=?').get(offer.companyId) as {last_value: number}).last_value;
         const id = Number(db.prepare('INSERT INTO portal_loan_requests(company_id,reference,portal_user_id,branch_id,product_id,product_revision_id,product_name,principal,term_count,purpose,contact_phone,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-          .run(offer.companyId, `PLR-${String(n).padStart(7, '0')}`, userId, input.branchId, input.productId, offer.revisionId, offer.config.name || 'Loan product', principal, input.termCount, input.purpose, input.contactPhone, input.idempotencyKey).lastInsertRowid);
+          .run(offer.companyId, `PLR-${String(n).padStart(7, '0')}`, userId, input.branchId, offer.productId, offer.revisionId, offer.name, principal, input.termCount, input.purpose, input.contactPhone, input.idempotencyKey).lastInsertRowid);
         event(id, 1, 'SUBMITTED', {portal: userId});
         return {request: forApplicant(byId(id)!), replayed: false};
       }).immediate();
@@ -173,7 +185,7 @@ export function mountStaffPortalLoanRequests(r: Router, permission: (code: strin
       .map(e => ({sequence: e.sequence, action: e.action, reason: e.reason, by: e.staffActorId === null ? 'APPLICANT' : 'STAFF', staffName: names ? e.staffName : null, createdAt: utc(e.createdAt)}));
     const application = row.applicationId ? db.prepare('SELECT id,reference FROM loan_applications WHERE id=?').get(row.applicationId) as {id: number; reference: string} : null;
     const branch = db.prepare('SELECT name FROM branches WHERE id=?').get(row.branchId) as {name: string};
-    return {id: row.id, reference: row.reference, branchId: row.branchId, branchName: branch.name, productId: row.productId, productName: row.productName, principal: row.principal, termCount: row.termCount, purpose: row.purpose, contactPhone: row.contactPhone, status: row.status, sequence: row.sequence, applicant: {...applicant, verified: false}, application, events, createdAt: utc(row.createdAt), updatedAt: utc(row.updatedAt), canAct: row.status === 'SUBMITTED' && actor.branchId === row.branchId && actor.permissions.includes('portal_loan_requests.manage')};
+    return {id: row.id, reference: row.reference, branchId: row.branchId, branchName: branch.name, productId: row.productId, productName: row.productName, openRequest: row.productId === null, principal: row.principal, termCount: row.termCount, purpose: row.purpose, contactPhone: row.contactPhone, status: row.status, sequence: row.sequence, applicant: {...applicant, verified: false}, application, events, createdAt: utc(row.createdAt), updatedAt: utc(row.updatedAt), canAct: row.status === 'SUBMITTED' && actor.branchId === row.branchId && actor.permissions.includes('portal_loan_requests.manage')};
   };
   /** A request is visible inside its institution, and only in its own branch unless the actor reads all branches. */
   const scoped = (actor: StaffIdentity, id: number) => {
@@ -202,14 +214,28 @@ export function mountStaffPortalLoanRequests(r: Router, permission: (code: strin
   r.post('/portal-requests/:id/convert', permission('portal_loan_requests.manage'), permission('loan_applications.create'), (req: StaffRequest, res) => {
     const id = Number(req.params.id), parsed = convertInput.safeParse(req.body);
     if (!Number.isSafeInteger(id) || id < 1 || !parsed.success || Object.keys(req.query).length) { res.status(400).json({error: 'Choose a customer and a valid application date.', code: 'INVALID'}); return; }
+    const chosen = parsed.data;
     try {
       const result = db.transaction(() => guarded(() => {
         const actor = deps.writeActor(req, ['portal_loan_requests.manage', 'loan_applications.create', 'loan_products.read']);
         const row = actionable(actor, id, parsed.data.expectedSequence);
         // The application is always created on the product's current approved revision, through the same checks as a staff-created application.
-        const current = db.prepare('SELECT current_revision_id AS id FROM loan_products WHERE id=? AND company_id=?').get(row.productId, actor.companyId) as {id: number | null} | undefined;
-        if (!current?.id) return fail(409, 'REVISION', applicationErrors.REVISION[2]);
-        const application = deps.createApplication(actor, {customerId: parsed.data.customerId, branchId: row.branchId, productId: row.productId, revisionId: current.id, principal: row.principal, termCount: row.termCount, purpose: row.purpose, applicationDate: parsed.data.applicationDate});
+        // An open request names no product: staff choose the product and the amount and term agreed with the applicant.
+        // A request for a named product is converted exactly as it was asked.
+        const open = row.productId === null;
+        if (open && (chosen.productId === undefined || chosen.principal === undefined || chosen.termCount === undefined)) return fail(400, 'PRODUCT', 'Choose the loan product, amount and term for this request.');
+        if (!open && (chosen.productId !== undefined || chosen.principal !== undefined || chosen.termCount !== undefined)) return fail(400, 'INVALID', 'This request already names its product, amount and term.');
+        const productId = open ? chosen.productId! : row.productId!;
+        const current = db.prepare('SELECT current_revision_id AS id FROM loan_products WHERE id=? AND company_id=?').get(productId, actor.companyId) as {id: number | null} | undefined;
+        if (!current?.id) return fail(open ? 404 : 409, open ? 'PRODUCT' : 'REVISION', open ? 'Choose a loan product of this branch.' : applicationErrors.REVISION[2]);
+        let application: ReturnType<CreateApplication>;
+        try { application = deps.createApplication(actor, {customerId: chosen.customerId, branchId: row.branchId, productId, revisionId: current.id, principal: open ? new Decimal(chosen.principal!).toFixed(2) : row.principal, termCount: open ? chosen.termCount! : row.termCount, purpose: row.purpose, applicationDate: chosen.applicationDate}); }
+        catch (error) {
+          const code = (error as Error).message;
+          if (open && code === 'TERMS') return fail(409, 'TERMS', 'The amount or term is outside the limits of the chosen product.');
+          if (open && code === 'REVISION') return fail(409, 'PRODUCT', 'The chosen product is not available for this branch.');
+          throw error;
+        }
         close(row, 'CONVERTED', application.id); event(id, row.sequence + 1, 'CONVERTED', {staff: actor.id});
         return {request: forStaff(byId(id)!, actor), application: {id: application.id, reference: application.reference}};
       })).immediate();

@@ -146,3 +146,5 @@
 .finance-payments li.is-reversed b{text-decoration:line-through;color:#4f6a59}
 .finance-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-width:420px){.finance-tiles{grid-template-columns:1fr}}
+
+.loan-open-note{background:#f6faf5;border:1px solid #dbe9dc;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.5;color:#365a47}
