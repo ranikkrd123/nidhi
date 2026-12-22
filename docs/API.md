@@ -285,3 +285,9 @@ All routes act only on the signed-in portal account.
 Password and email changes are rate limited (15 attempts per 15 minutes). The Account ID cannot be changed.
 
 Tables: `portal_profiles` (one row per account, cannot be deleted) and `portal_profile_events` (history; rows cannot be changed or deleted). History names the fields that changed; it stores old and new values only for a name change, and masked addresses for an email change. Profile details are self-declared and are not identity verification.
+
+## Customer calculators
+
+Page: `/portal/calculators` (signed-in customers; "Calculators" in the portal sidebar) with Loan EMI, Fixed deposit and Recurring deposit tabs.
+
+`POST /api/portal/calculators/emi`, `/fd` and `/rd` take the same bodies and return the same results as the staff routes under `/api/calculators`; both are served by `server/src/calculators.ts`. The portal routes need a customer sign-in (401 otherwise, including for a staff session), and the staff routes still refuse customers. Results are estimates and nothing is stored.

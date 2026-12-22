@@ -11,5 +11,5 @@ const staffPaths=['/staff','/staff/loan-applications','/staff/loan-accounts'];
 const toolPaths=['/tools','/tools/fd','/tools/rd','/calculator'];
 function NotFound(){return <main className="content narrow"><section className="panel unavailable"><h1 style={{fontSize:26}}>Page not found</h1><p>The page you are looking for does not exist or has been removed.</p><Link className="btn-dark-custom" to="/">Go to the home page</Link></section></main>}
 function App(){const {pathname}=useLocation();
- return <Suspense fallback={<div className="app-loading" role="status">Loading…</div>}>{pathname==='/'?<PublicWebsite/>:pathname==='/portal'||pathname==='/portal/profile'?<CustomerPortal/>:staffPaths.includes(pathname)?<StaffPortal/>:toolPaths.includes(pathname)?<Tools/>:<NotFound/>}</Suspense>}
+ return <Suspense fallback={<div className="app-loading" role="status">Loading…</div>}>{pathname==='/'?<PublicWebsite/>:['/portal','/portal/profile','/portal/calculators'].includes(pathname)?<CustomerPortal/>:staffPaths.includes(pathname)?<StaffPortal/>:toolPaths.includes(pathname)?<Tools/>:<NotFound/>}</Suspense>}
 createRoot(document.getElementById('root')!).render(<BrowserRouter><App/></BrowserRouter>);

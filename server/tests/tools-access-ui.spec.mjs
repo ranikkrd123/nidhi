@@ -2,6 +2,7 @@
 // that anonymous visitors and signed-in portal customers are stopped and that staff can use them.
 // Fictional data only. Run from the server folder: NIDHI_ROOT=<repo root> npx playwright test tests/tools-access-ui.spec.mjs
 import {test, expect} from 'playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import {spawn} from 'node:child_process';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -48,10 +49,33 @@ test('tools pages are closed to the public and to portal customers, and open to 
     const portal = await customer.newPage();
     expect([200, 201]).toContain((await portal.request.post(`${base}/api/portal/register`, {data: {fullName: 'Fictional Customer', email: 'tools-customer@finora.test', password: 'FictionalPass!2026'}})).status());
     await portal.goto(`${base}/portal`); await portal.getByRole('heading', {name: 'Welcome, Fictional.'}).waitFor();
-    // The portal no longer links to the calculators.
-    await expect(portal.getByRole('link', {name: /calculator/i})).toHaveCount(0);
+    // Customers have their own calculators inside the portal.
+    const nav = portal.getByRole('complementary', {name: 'Customer navigation'});
+    await nav.getByRole('link', {name: 'Calculators', exact: true}).click();
+    await expect(portal).toHaveURL(`${base}/portal/calculators`);
+    await expect(portal.getByRole('heading', {name: 'Calculators', level: 1})).toBeVisible();
+    await expect(nav.getByRole('link', {name: 'Calculators', exact: true})).toHaveAttribute('aria-current', 'page');
+    const estimate = portal.getByRole('region', {name: 'Your estimate'});
+    await portal.getByRole('button', {name: 'Calculate'}).click();
+    await expect(estimate).toContainText('Estimated monthly payment'); await expect(estimate).toContainText('8,884.88');
+    await expect(estimate.getByRole('link', {name: /Apply for a loan/})).toBeVisible();
+    await portal.getByRole('tab', {name: /Fixed deposit/}).click();
+    await portal.getByLabel('Term (months)').fill('0'); await portal.getByRole('button', {name: 'Calculate'}).click();
+    await expect(portal.getByRole('alert')).toContainText('1 to 600');
+    await portal.getByLabel('Term (months)').fill('12'); await portal.getByRole('button', {name: 'Calculate'}).click();
+    await expect(estimate).toContainText('Estimated maturity value'); await expect(estimate).toContainText('1,07,229.01');
+    await portal.getByRole('tab', {name: /Recurring deposit/}).click(); await portal.getByRole('button', {name: 'Calculate'}).click();
+    await expect(estimate).toContainText('Total deposited'); await expect(estimate).toContainText('60,000.00');
+    if (shots) await portal.screenshot({path: join(shots, 'portal-calculators.png'), fullPage: true});
+    const axe = await new AxeBuilder({page: portal}).analyze();
+    expect(axe.violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => v.id + ' ' + v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' || '))).toEqual([]);
+    await portal.setViewportSize({width: 390, height: 844});
+    expect(await portal.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await portal.setViewportSize({width: 1280, height: 900});
+    // The staff tool pages stay closed to customers.
     await blocked(portal);
     expect((await portal.request.post(`${base}/api/calculators/fd`, {data: {amount: 1000, annualPercent: 7, months: 12}})).status()).toBe(401);
+    expect((await visitor.request.post(`${base}/api/portal/calculators/emi`, {data: {principal: 100000, annualPercent: 12, months: 12}})).status()).toBe(401);
 
     const page = await staff.newPage();
     expect((await page.request.post(`${base}/api/staff/login`, {data: {email: 'admin@finora.test', password: 'DemoAdmin!2026'}})).status()).toBe(200);
