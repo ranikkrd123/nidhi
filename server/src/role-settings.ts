@@ -12,7 +12,7 @@ const groups: [string, RegExp][] = [
   ['Customers & KYC', /^(customers|kyc)\./],
   ['Staff & access', /^(staff|roles)\./],
   ['Loan products', /^loan_products\./],
-  ['Loan applications & credit', /^(loan_applications|credit|portal_links)\./],
+  ['Loan applications & credit', /^(loan_applications|credit|portal_links|portal_loan_requests)\./],
   ['Sanctions', /^sanctions\./],
   ['Demo workspace', /^workspace\./],
 ];

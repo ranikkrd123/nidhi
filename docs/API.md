@@ -202,3 +202,25 @@ Rules, each rechecked inside the immediate write transaction after re-reading th
 `GET /api/staff/configuration` now lists the institution's custom roles after the built-in ones, and `POST /api/staff/users` and `PATCH /api/staff/users/:id/access` accept any role code visible to the caller's institution. The approval-role pickers of loan products and sanction policies list built-in roles only.
 
 Storage: migration `039_custom_roles.sql` adds `company_id`, `name` and `revision` to `roles`, the permission `roles.manage` (granted to `ADMIN`), the table `role_change_audit`, and triggers that keep the audit immutable, keep role code and institution fixed, block deletion of built-in or assigned roles, and stop a custom role being given to a user of another institution.
+
+
+## Customer portal loan requests (schema 40)
+
+A signed-in portal user can send a loan request to a branch. A portal account is not a verified customer, so a request is only a request for review: it never becomes a loan application on its own. Staff of the chosen branch either convert it into a draft loan application for a customer record they have checked, or decline it with a reason. Like the loan application routes, all of these routes are mounted only when `NODE_ENV` is `development`.
+
+Portal routes (portal session required):
+
+- `GET /api/portal/loan-requests/options` returns `{maxOpenRequests, branches[]}`. Each branch lists the products it currently offers (active, with an approved current revision that includes the branch): `productId`, `revisionId`, `name`, `category`, `description`, `currency`, `minAmount`, `maxAmount`, `minTenure`, `maxTenure`, `termKind`, `annualRate`, `interestMethod`.
+- `POST /api/portal/loan-requests` accepts `{branchId, productId, revisionId, principal, termCount, purpose, contactPhone?, consent: true, idempotencyKey}`. `principal` is a decimal string with up to two places; it is compared with the product limits using Decimal arithmetic and stored as fixed two-place text. Returns `201 {request, replayed: false}`. The same `idempotencyKey` with the same details returns `200` with `replayed: true` and writes nothing; with different details it returns `409 CONFLICT`. Other errors: `400 INVALID`, `400 TERMS` (outside product limits), `404 NOT_FOUND` (product not offered at the branch), `409 CHANGED` (the product revision is no longer current), `409 LIMIT` (three open requests per account).
+- `GET /api/portal/loan-requests` lists the caller's own requests with `status` (`SUBMITTED`, `WITHDRAWN`, `DECLINED`, `CONVERTED`), `declineReason` and `applicationReference`. No staff identity is included.
+- `POST /api/portal/loan-requests/:id/withdraw` accepts `{expectedSequence}` and withdraws the caller's own open request (`404` for someone else's, `409 CLOSED` or `409 STALE` otherwise).
+
+Staff routes (under `/api/staff/loan-applications`, which already requires `loan_applications.read` and `customers.read`):
+
+- `GET /portal-requests?status=SUBMITTED|WITHDRAWN|DECLINED|CONVERTED|ALL` (`portal_loan_requests.read`) returns `{requests[], openCount, canManage}` for the caller's institution, limited to the caller's branch unless they hold `loan_applications.read.all`. Each request carries the applicant's portal name and email with `verified: false`, the events, and `canAct`.
+- `POST /portal-requests/:id/convert` (`portal_loan_requests.manage`, `loan_applications.create`, `loan_products.read`) accepts `{expectedSequence, customerId, applicationDate}`. Inside one immediate transaction it re-reads the caller's session and permissions, then creates a draft application through the same code path and rules as `POST /api/staff/loan-applications` (customer active and in the branch, product revision provenance, limits), always on the product's current approved revision, and marks the request `CONVERTED`. Returns `201 {request, application: {id, reference}}`.
+- `POST /portal-requests/:id/decline` (`portal_loan_requests.manage`) accepts `{expectedSequence, reason}` (3 to 300 characters). The reason is shown to the applicant.
+
+Only staff of the request's own branch can convert or decline (`403 FORBIDDEN` for another branch of the same institution, `404` outside the caller's scope). A closed request returns `409 CLOSED`; a wrong `expectedSequence` returns `409 STALE`. Conversion can also return `404 CUSTOMER`, `409 INACTIVE`, `409 REVISION` or `409 TERMS`, in which case nothing is written.
+
+Storage: migration `040_portal_loan_requests.sql` adds `portal_loan_requests`, the append-only `portal_loan_request_events`, a per-institution reference sequence, and the permissions `portal_loan_requests.read` and `portal_loan_requests.manage` (granted to every role that already holds `loan_applications.create`). Triggers keep what the applicant asked for immutable, allow exactly one outcome per request, require each event to match the request's state and its actor to be the applicant or active staff of the branch, and forbid deletion.

@@ -8,6 +8,7 @@ import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {z} from 'zod';
 import {db} from './database.js';
+import {portalLoanRequestRouter} from './portal-loan-requests.js';
 
 // Local development key, generated once with restricted permissions. Production requires a managed secret.
 const secretPath=resolve('data/portal-jwt-secret');
@@ -37,3 +38,5 @@ portal.get('/tickets',requireUser,(req:PortalRequest,res)=>{const tickets=db.pre
 portal.post('/tickets',requireUser,(req:PortalRequest,res)=>{const parsed=ticketSchema.safeParse(req.body);if(!parsed.success){res.status(400).json({error:'Subject must be 3–120 characters and message 10–2000 characters.'});return;}const record=db.prepare('INSERT INTO portal_tickets(user_id,subject,message) VALUES (?,?,?)').run(req.portalUser!.id,parsed.data.subject,parsed.data.message);const ticket=db.prepare('SELECT id,subject,message,status,created_at AS createdAt FROM portal_tickets WHERE id=? AND user_id=?').get(record.lastInsertRowid,req.portalUser!.id);res.status(201).json({ticket});});
 
 if(process.env.NODE_ENV==='development')portal.use('/identity-link-requests',customerLinkRequests(requireUser));
+// Loan requests follow the loan application routes, which are development-only.
+if(process.env.NODE_ENV==='development')portal.use('/loan-requests',portalLoanRequestRouter(requireUser));

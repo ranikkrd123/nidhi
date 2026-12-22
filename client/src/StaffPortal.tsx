@@ -4,7 +4,7 @@ import axios from 'axios';
 import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 import {zodResolver} from '@hookform/resolvers/zod';
-import {ArrowRight,ArrowLeft,LockKeyhole,LogOut,Plus,ShieldCheck,UsersRound,X,PenLine,LayoutDashboard,Landmark,HandCoins,ClipboardList,ClipboardCheck,Menu,ArrowUpRight,Globe,KeyRound,type LucideIcon} from 'lucide-react';
+import {ArrowRight,ArrowLeft,LockKeyhole,LogOut,Plus,ShieldCheck,UsersRound,X,PenLine,LayoutDashboard,Landmark,HandCoins,ClipboardList,ClipboardCheck,Menu,ArrowUpRight,Globe,KeyRound,Inbox,type LucideIcon} from 'lucide-react';
 import {PublicHeader,PublicFooter} from './Public';
 import './staff.css';
 import {StaffCustomers} from './StaffCustomers';
@@ -29,13 +29,13 @@ function StaffShell({staff,onLogout,children}:{staff:Staff;onLogout:()=>void;chi
  const groups:{title:string;items:NavItem[]}[]=[
   {title:'Workspace',items:[{key:'overview',label:'Dashboard',to:'/staff#overview',icon:LayoutDashboard,show:true}]},
   {title:'People',items:[{key:'staff-directory',label:'Staff & access',to:'/staff#staff-directory',icon:UsersRound,show:true},{key:'roles-permissions',label:'Roles & permissions',to:'/staff#roles-permissions',icon:KeyRound,show:has('roles.read')},{key:'customers',label:'Customers & KYC',to:'/staff#customers',icon:Landmark,show:has('customers.read')}]},
-  {title:'Lending',items:[{key:'loan-products',label:'Loan products',to:'/staff#loan-products',icon:HandCoins,show:has('loan_products.read')},{key:'applications',label:'Loan applications',to:'/staff/loan-applications',icon:ClipboardList,show:has('loan_applications.read','customers.read')},{key:'sanction-approval-queue',label:'Sanction approvals',to:'/staff/loan-applications#sanction-approval-queue',icon:ClipboardCheck,show:has('loan_applications.read','customers.read','sanctions.read','sanctions.approve')}]},
+  {title:'Lending',items:[{key:'loan-products',label:'Loan products',to:'/staff#loan-products',icon:HandCoins,show:has('loan_products.read')},{key:'applications',label:'Loan applications',to:'/staff/loan-applications',icon:ClipboardList,show:has('loan_applications.read','customers.read')},{key:'portal-loan-requests',label:'Portal loan requests',to:'/staff/loan-applications#portal-loan-requests',icon:Inbox,show:has('loan_applications.read','customers.read','portal_loan_requests.read')},{key:'sanction-approval-queue',label:'Sanction approvals',to:'/staff/loan-applications#sanction-approval-queue',icon:ClipboardCheck,show:has('loan_applications.read','customers.read','sanctions.read','sanctions.approve')}]},
  ];
  // Scroll to the section named in the URL once it has rendered (sections load their data asynchronously).
  useEffect(()=>{const id=location.hash.slice(1);if(!id)return;const timers=[0,200,700].map(ms=>window.setTimeout(()=>document.getElementById(id)?.scrollIntoView({block:'start'}),ms));return()=>timers.forEach(t=>window.clearTimeout(t))},[location.pathname,location.hash]);
  // Highlight the dashboard section currently in view.
  useEffect(()=>{if(onApplications)return;const ids=['overview','staff-directory','roles-permissions','customers','loan-products'];const update=()=>{let current=ids[0];for(const id of ids){const el=document.getElementById(id);if(el&&el.getBoundingClientRect().top<=140)current=id}setSpy(current)};update();window.addEventListener('scroll',update,{passive:true});return()=>window.removeEventListener('scroll',update)},[onApplications]);
- const active=(item:NavItem)=>onApplications?(location.hash==='#sanction-approval-queue'?item.key==='sanction-approval-queue':item.key==='applications'):item.key===spy;
+ const active=(item:NavItem)=>onApplications?(['#sanction-approval-queue','#portal-loan-requests'].includes(location.hash)?'#'+item.key===location.hash:item.key==='applications'):item.key===spy;
  async function logout(){try{setError('');await axios.post('/api/staff/logout',{});onLogout()}catch(e){setError(message(e))}}
  return <div className="staff-shell">
   <a className="staff-skip" href="#staff-main">Skip to content</a>

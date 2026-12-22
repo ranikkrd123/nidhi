@@ -41,3 +41,37 @@
 @media(max-width:1100px){.portal-shell .customer-grid{grid-template-columns:1fr}}
 @media(max-width:960px){.portal-anchor{scroll-margin-top:64px}}
 @media(max-width:700px){.portal-shell .customer-dashboard{padding:26px 5% 50px}}
+
+/* Apply for a loan */
+.loan-card .portal-label{color:#2f6b47}
+.loan-card .customer-section-title p,.loan-muted{color:#4f6a59;line-height:1.6;max-width:560px}
+.loan-muted{margin-top:16px;font-size:14px}
+.loan-form{margin-top:18px;background:#f6faf5;border:1px solid #e7f0e4;border-radius:8px;padding:18px;display:grid;gap:16px}
+.loan-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.loan-form label{display:block;font-size:13px;color:#3f6650;font-weight:700}
+.loan-form input:not([type=checkbox]),.loan-form select,.loan-form textarea{display:block;width:100%;margin-top:8px;border:1px solid #cfe0d1;border-radius:7px;background:#fff;color:#234b39;padding:12px 13px;font-size:15px;font-weight:400;font-family:inherit;outline-color:#73b38a}
+.loan-form select:disabled{background:#eef3ee;color:#5b7265}
+.loan-form [aria-invalid=true]{border-color:#c0564a}
+.loan-field-error{display:block;margin-top:6px;font-size:12px;font-weight:600;color:#a3382d}
+.loan-terms{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0;background:#fff;border:1px solid #e1ecdf;border-radius:8px;padding:14px}
+.loan-terms dt{font-size:11px;letter-spacing:.8px;text-transform:uppercase;font-weight:700;color:#4f6a59}
+.loan-terms dd{margin:4px 0 0;font-size:14px;font-weight:600;color:#234b39}
+.loan-form label.loan-consent{display:flex;gap:10px;align-items:flex-start;font-weight:500;color:#365a47;line-height:1.5}
+.loan-consent input{margin-top:3px;width:16px;height:16px;accent-color:#1e4d39;flex:none}
+.loan-requests{margin-top:22px;border-top:1px solid #eff3ef;padding-top:16px}
+.loan-requests h3{font-size:15px;letter-spacing:0;margin:0 0 4px;color:#234b39}
+.loan-request-list{list-style:none;margin:0;padding:0}
+.loan-request-list li{padding:14px 0;border-top:1px solid #eff3ef}
+.loan-request-list li:first-child{border-top:0}
+.loan-request-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.loan-request-head b{display:block;font-size:14px;color:#2c5541}
+.loan-request-head div span{display:block;font-size:12px;color:#4f6a59;margin-top:3px}
+.loan-request-list p{font-size:13px;color:#4f6a59;line-height:1.6;margin-top:6px;overflow-wrap:anywhere}
+.loan-outcome{background:#f6faf5;border-radius:7px;padding:9px 11px}
+.loan-status{font-size:11px;font-weight:700;border-radius:20px;padding:4px 10px;white-space:nowrap;color:#1f5c39;background:#e3f3e5}
+.loan-status-declined{color:#8f2f25;background:#fdecea}
+.loan-status-withdrawn{color:#4a5a50;background:#eceff0}
+.loan-status-submitted{color:#7a5310;background:#fdf3dc}
+.loan-confirm{font-size:13px;font-weight:700;color:#234b39;align-self:center}
+.loan-request-list .link-actions{margin-top:10px}
+@media(max-width:700px){.loan-grid{grid-template-columns:1fr}.loan-card .customer-round-icon{display:none}}
