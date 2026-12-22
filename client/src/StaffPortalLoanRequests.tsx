@@ -3,7 +3,7 @@ import axios from 'axios';
 
 type Staff = {id: number; branchId: number | null; permissions: string[]};
 type Event = {sequence: number; action: string; reason: string; by: string; staffName: string | null; createdAt: string};
-type Item = {id: number; reference: string; branchId: number; branchName: string; productName: string; openRequest: boolean; principal: string; termCount: number; purpose: string; contactPhone: string; status: string; sequence: number; applicant: {fullName: string; email: string; verified: boolean}; application: {id: number; reference: string} | null; events: Event[]; createdAt: string; canAct: boolean};
+type Item = {id: number; reference: string; branchId: number; branchName: string; productName: string; openRequest: boolean; principal: string; termCount: number; purpose: string; contactPhone: string; status: string; sequence: number; applicant: {fullName: string; email: string; accountNo: string | null; verified: boolean}; application: {id: number; reference: string} | null; events: Event[]; createdAt: string; canAct: boolean};
 type Customer = {id: number; customerNo: string; fullName: string; branchId: number; status: string; archived?: number};
 type Product = {id: number; code: string; config: {name: string; minAmount: string; maxAmount: string; minTenure: number; maxTenure: number}};
 const moneyPattern = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/;
@@ -68,7 +68,7 @@ export function StaffPortalLoanRequests({staff, onConverted, openDetail}: {staff
       return <li key={item.id}>
         <div className="portal-request-head"><div><b>{item.reference}</b><span>{new Date(item.createdAt).toLocaleString()} · {item.branchName}</span></div><span className={`portal-request-status is-${item.status.toLowerCase()}`}>{statusLabel[item.status] || item.status}</span></div>
         <dl className="portal-request-facts">
-          <div><dt>Applicant</dt><dd>{item.applicant.fullName}<small>{item.applicant.email}{item.contactPhone ? ` · ${item.contactPhone}` : ''}</small><small className="portal-request-unverified">Unverified portal account</small></dd></div>
+          <div><dt>Applicant</dt><dd>{item.applicant.fullName}<small>{item.applicant.accountNo ? `${item.applicant.accountNo} · ` : ''}{item.applicant.email}{item.contactPhone ? ` · ${item.contactPhone}` : ''}</small><small className="portal-request-unverified">Unverified portal account</small></dd></div>
           <div><dt>Product</dt><dd>{item.productName}</dd></div>
           <div><dt>Amount and term</dt><dd>{amount(item.principal)}<small>{item.termCount} {item.openRequest ? 'months' : 'periods'}</small>{item.openRequest && <small className="portal-request-unverified">No product chosen by the applicant</small>}</dd></div>
           <div><dt>Purpose</dt><dd>{item.purpose}</dd></div>

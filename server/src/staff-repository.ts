@@ -1,7 +1,7 @@
 import {db} from './database.js';
-export type StaffIdentity={id:number;fullName:string;email:string;companyId:number;branchId:number|null;status:string;roles:string[];permissions:string[]};
-type Row={id:number;fullName:string;email:string;companyId:number;branchId:number|null;status:string};
-const base=`SELECT u.id,p.full_name AS fullName,u.email,u.company_id AS companyId,u.branch_id AS branchId,u.status FROM users u JOIN staff_profiles p ON p.user_id=u.id`;
+export type StaffIdentity={id:number;staffNo:string|null;fullName:string;email:string;companyId:number;branchId:number|null;status:string;roles:string[];permissions:string[]};
+type Row={id:number;staffNo:string|null;fullName:string;email:string;companyId:number;branchId:number|null;status:string};
+const base=`SELECT u.id,n.staff_no AS staffNo,p.full_name AS fullName,u.email,u.company_id AS companyId,u.branch_id AS branchId,u.status FROM users u JOIN staff_profiles p ON p.user_id=u.id LEFT JOIN staff_numbers n ON n.user_id=u.id`;
 function hydrate(row:Row):StaffIdentity {return {...row,roles:(db.prepare('SELECT r.code FROM roles r JOIN user_roles ur ON ur.role_id=r.id WHERE ur.user_id=? ORDER BY r.code').all(row.id) as {code:string}[]).map(x=>x.code),permissions:(db.prepare('SELECT DISTINCT p.code FROM permissions p JOIN role_permissions rp ON rp.permission_id=p.id JOIN user_roles ur ON ur.role_id=rp.role_id WHERE ur.user_id=? ORDER BY p.code').all(row.id) as {code:string}[]).map(x=>x.code)}}
 export const staffRepo={
  get(id:number){const row=db.prepare(base+' WHERE u.id=?').get(id) as Row|undefined;return row?hydrate(row):undefined},

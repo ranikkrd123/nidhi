@@ -179,7 +179,7 @@ const applicationErrors: Record<string, [number, string, string]> = {
 /** Staff queue, mounted on the loan application router (which already requires loan_applications.read and customers.read). */
 export function mountStaffPortalLoanRequests(r: Router, permission: (code: string) => RequestHandler, deps: Deps) {
   const forStaff = (row: Row, actor: StaffIdentity) => {
-    const applicant = db.prepare('SELECT full_name AS fullName,email FROM portal_users WHERE id=?').get(row.portalUserId) as {fullName: string; email: string};
+    const applicant = db.prepare('SELECT u.full_name AS fullName,u.email,(SELECT account_no FROM portal_account_numbers WHERE portal_user_id=u.id) AS accountNo FROM portal_users u WHERE u.id=?').get(row.portalUserId) as {fullName: string; email: string; accountNo: string | null};
     const names = actor.permissions.includes('staff.read');
     const events = (db.prepare('SELECT e.sequence,e.action,e.reason,e.staff_actor_id AS staffActorId,p.full_name AS staffName,e.created_at AS createdAt FROM portal_loan_request_events e LEFT JOIN staff_profiles p ON p.user_id=e.staff_actor_id WHERE e.request_id=? ORDER BY e.sequence').all(row.id) as {sequence: number; action: string; reason: string; staffActorId: number | null; staffName: string | null; createdAt: string}[])
       .map(e => ({sequence: e.sequence, action: e.action, reason: e.reason, by: e.staffActorId === null ? 'APPLICANT' : 'STAFF', staffName: names ? e.staffName : null, createdAt: utc(e.createdAt)}));

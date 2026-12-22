@@ -192,3 +192,17 @@
 .portal-request-fields.is-open{grid-template-columns:2fr 1fr 1fr}
 .portal-request-limits{grid-column:1/-1;font-size:12px;color:#4a6157}
 @media(max-width:700px){.portal-request-fields.is-open{grid-template-columns:1fr}}
+
+/* Add staff: password generator and one-time credentials summary */
+.staff-password-row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.staff-password-row input{flex:1 1 180px;min-width:0}
+.staff-password-row .staff-secondary{white-space:nowrap}
+.staff-form-hint{font-size:13px;color:#4a6157;margin:6px 0 4px}
+.staff-credentials{margin:18px 0 0;border:1px solid #dde5e2;border-radius:10px;overflow:hidden}
+.staff-credentials>div{display:grid;grid-template-columns:170px 1fr;gap:12px;padding:12px 14px;border-top:1px solid #e6ecea}
+.staff-credentials>div:first-child{border-top:0}
+.staff-credentials dt{font-size:12px;font-weight:700;color:#4a6157;text-transform:uppercase;letter-spacing:.6px}
+.staff-credentials dd{margin:0;font-weight:700;color:#12322b;overflow-wrap:anywhere}
+.staff-credentials code{font-family:ui-monospace,Consolas,monospace;font-size:15px;background:#f3f7f6;padding:3px 7px;border-radius:5px;color:#12322b}
+.staff-credentials-note{font-size:13px;color:#0f6b4f;font-weight:600;min-height:20px;margin-top:10px}
+@media(max-width:520px){.staff-credentials>div{grid-template-columns:1fr;gap:3px}}
