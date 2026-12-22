@@ -8,3 +8,4 @@ server/data/
 # Database export: contains account emails and password hashes
 database/nidhi_db.sql
 test-results/
+database/hostinger_import.sql
