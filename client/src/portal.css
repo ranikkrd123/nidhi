@@ -119,3 +119,30 @@
 .finance-pending .feature-row span{color:#365a47}
 .finance-pending .feature-row small{color:#4f6a59}
 .finance-pending .feature-row svg{color:#3f7d57}
+
+/* Your finances: loan accounts */
+.finance-sub{font-size:14px;letter-spacing:0;color:#2c5541;margin:18px 0 0;padding-top:16px;border-top:1px solid #eff3ef}
+.finance-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 0}
+.finance-tiles>div{background:#f6faf5;border-radius:8px;padding:10px}
+.finance-tiles dt{font-size:11px;color:#4f6a59;line-height:1.3}
+.finance-tiles dd{margin:4px 0 0;font-size:15px;font-weight:700;color:#1e4d39;font-variant-numeric:tabular-nums}
+.finance-overdue{margin-top:10px;background:#fdecea;color:#8f2f25;font-size:13px;font-weight:600;border-radius:7px;padding:9px 12px}
+.finance-more{margin-top:10px;font-size:13px;color:#365a47}
+.finance-more summary{cursor:pointer;font-weight:700;color:#1e4d39;padding:4px 0}
+.finance-more summary:focus-visible{outline:2px solid #1e4d39;outline-offset:2px}
+.finance-scroll{overflow-x:auto;margin-top:6px;position:relative}
+.finance-more table{width:100%;border-collapse:collapse;font-size:12px}
+.finance-more th,.finance-more td{text-align:left;padding:7px 6px;border-bottom:1px solid #eff3ef;color:#2c5541;white-space:nowrap}
+.finance-more thead th{font-size:11px;color:#4f6a59;font-weight:700}
+.finance-more .is-num{text-align:right;font-variant-numeric:tabular-nums}
+.finance-line{font-size:11px;font-weight:700;color:#4a5a50}
+.finance-line.is-paid{color:#1f5c39}
+.finance-line.is-overdue{color:#8f2f25}
+.finance-line.is-due,.finance-line.is-partial{color:#7a5310}
+.finance-payments{list-style:none;margin:6px 0 0;padding:0}
+.finance-payments li{padding:8px 0;border-bottom:1px solid #eff3ef;color:#2c5541}
+.finance-payments li span{display:block}
+.finance-payments li small{margin-top:2px}
+.finance-payments li.is-reversed b{text-decoration:line-through;color:#4f6a59}
+.finance-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:420px){.finance-tiles{grid-template-columns:1fr}}

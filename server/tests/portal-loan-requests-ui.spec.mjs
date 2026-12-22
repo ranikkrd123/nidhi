@@ -47,9 +47,9 @@ test('customer sends loan requests from the portal and staff convert or decline 
     // Before any request: the finances card says so and lists what is not connected.
     await customer.goto(`${base}/portal`); await customer.getByRole('heading', {name: 'Welcome, Fictional.'}).waitFor();
     const finances = customer.getByRole('region', {name: 'Your finances'});
-    await expect(finances.getByText('No loan applications yet')).toBeVisible();
+    await expect(finances.getByText('No loans or applications yet')).toBeVisible();
     await expect(finances.getByRole('heading', {name: 'Not available yet'})).toBeVisible();
-    for (const name of ['Repayments', 'Deposits', 'Statements']) await expect(finances.locator('.feature-row').filter({hasText: name})).toBeVisible();
+    for (const name of ['Deposits', 'Statements']) await expect(finances.locator('.feature-row').filter({hasText: name})).toBeVisible();
     // Customer: open the form from the sidebar; empty submit shows field errors and sends nothing.
     await customer.goto(`${base}/portal`); await customer.getByRole('heading', {name: 'Welcome, Fictional.'}).waitFor();
     await customer.getByRole('complementary', {name: 'Customer navigation'}).getByRole('link', {name: 'Apply for a loan'}).click();
@@ -133,10 +133,10 @@ test('customer sends loan requests from the portal and staff convert or decline 
     const appId = (await (await staff.request.get(`${base}/api/staff/loan-applications`)).json()).applications[0].id;
     const move = async (expectedStatus, newStatus) => expect((await staff.request.post(`${base}/api/staff/loan-applications/${appId}/transition`, {data: {expectedStatus, newStatus, remarks: 'Fictional internal remark'}})).status()).toBe(200);
     await move('DRAFT', 'SUBMITTED'); await move('SUBMITTED', 'UNDER_REVIEW');
-    await finances.getByRole('button', {name: 'Refresh loan applications'}).click();
+    await finances.getByRole('button', {name: 'Refresh my loans'}).click();
     await expect(tracked).toContainText('Under review'); await expect(finances.getByRole('status')).toContainText('Updated at');
     await move('UNDER_REVIEW', 'DOCUMENTS_REQUIRED');
-    await finances.getByRole('button', {name: 'Refresh loan applications'}).click();
+    await finances.getByRole('button', {name: 'Refresh my loans'}).click();
     await expect(tracked).toContainText('Documents needed'); await expect(tracked).toContainText('The branch needs more documents from you');
     await expect(finances).not.toContainText('Fictional internal remark'); await expect(finances).not.toContainText('Demo Administrator');
     expect(await serious(customer, '[aria-label="Your finances"]')).toEqual([]);

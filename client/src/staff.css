@@ -146,3 +146,44 @@
 .portal-request-fields{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:12px}
 @media(max-width:700px){.portal-request-fields{grid-template-columns:1fr}}
 .portal-request-actions .staff-primary{background:#1d4b37;color:#fff;border-color:#1d4b37}
+
+/* Loan accounts page */
+.loan-acc h3.loan-acc-sub{font-size:14px;font-weight:700;letter-spacing:normal;word-spacing:normal;color:#12322b;margin:22px 0 0}
+.loan-acc-blocked{margin-top:12px;background:#fdecea;border-radius:8px;padding:9px 12px;font-size:13px;color:#8f2f25;font-weight:600}
+.loan-acc-fields{display:grid;grid-template-columns:1fr 2fr;gap:14px;margin-top:12px}
+.loan-acc-fields.is-three{grid-template-columns:1fr 1fr 1.4fr}
+.loan-acc-wide{margin-top:12px}
+.loan-acc-quick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:#4a6157}
+.loan-acc-quick button{background:#fff;border:1px solid #cbd8d4;border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;font-weight:700;color:#1d4b37;cursor:pointer}
+.loan-acc-quick button:hover{background:#eef5f2}
+.loan-acc-quick button:focus-visible,.loan-acc-table button:focus-visible{outline:2px solid #1d4b37;outline-offset:2px}
+.loan-acc-field-error{color:#a02323;font-weight:700;font-size:13px;flex-basis:100%}
+.loan-acc-preview{margin-top:12px;background:#fff;border:1px dashed #b9cbc5;border-radius:8px;padding:9px 12px;font-size:13px;color:#2a4841}
+.loan-acc-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0 0}
+.loan-acc-tiles.is-page{margin:0 0 18px}
+.loan-acc-tiles>div{background:#f6f9f8;border:1px solid #e1e9e6;border-radius:10px;padding:13px 15px}
+.loan-acc-tiles.is-page>div{background:#fff}
+.loan-acc-tiles dt{font-size:11px;letter-spacing:.8px;text-transform:uppercase;font-weight:700;color:#4a6157}
+.loan-acc-tiles dd{margin:5px 0 0;font-size:20px;font-weight:700;color:#12322b;font-variant-numeric:tabular-nums}
+.loan-acc-tiles small{display:block;font-size:12px;font-weight:400;color:#4a6157;margin-top:3px}
+.loan-acc-tiles>div.is-alert{background:#fdf1ef;border-color:#f0cdc8}
+.loan-acc-tiles>div.is-alert dd{color:#8f2f25}
+.loan-acc-scroll{overflow-x:auto;margin-top:12px;position:relative}
+.loan-acc-table{width:100%;border-collapse:collapse;font-size:13px;min-width:720px}
+.loan-acc-table th,.loan-acc-table td{text-align:left;padding:10px 12px;border-bottom:1px solid #e6ecea;color:#12322b;vertical-align:top}
+.loan-acc-table thead th{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:#4a6157;font-weight:700;background:#f6f9f8;white-space:nowrap}
+.loan-acc-table tbody th{font-weight:700}
+.loan-acc-table .is-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.loan-acc-table small{display:block;font-size:12px;font-weight:400;color:#4a6157;margin-top:2px}
+.loan-acc-table tr.is-selected>*{background:#eef5f2}
+.loan-acc-table button{white-space:nowrap}
+.loan-acc-status{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap;background:#eceff0;color:#3d4c44;letter-spacing:0;vertical-align:middle}
+.loan-acc-status.is-active,.loan-acc-status.is-paid{background:#dff1ea;color:#0b5a42}
+.loan-acc-status.is-overdue{background:#fdecea;color:#8f2f25}
+.loan-acc-status.is-due,.loan-acc-status.is-partial{background:#fdf3dc;color:#7a5310}
+.loan-acc-history{margin-top:20px;font-size:13px;color:#2a4841}
+.loan-acc-history summary{cursor:pointer;font-weight:700;color:#12322b}
+.loan-acc-history ul{margin:10px 0 0;padding-left:18px;display:grid;gap:6px}
+.loan-acc .portal-request-list>li.is-reversed .portal-request-head b{text-decoration:line-through;color:#4a6157}
+.loan-acc-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:700px){.loan-acc-fields,.loan-acc-fields.is-three{grid-template-columns:1fr}}

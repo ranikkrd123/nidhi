@@ -14,6 +14,7 @@ const groups: [string, RegExp][] = [
   ['Loan products', /^loan_products\./],
   ['Loan applications & credit', /^(loan_applications|credit|portal_links|portal_loan_requests)\./],
   ['Sanctions', /^sanctions\./],
+  ['Loan accounts', /^loan_accounts\./],
   ['Demo workspace', /^workspace\./],
 ];
 export const permissionGroup = (code: string) => groups.find(([, pattern]) => pattern.test(code))?.[0] ?? 'Other';

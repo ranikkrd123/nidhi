@@ -28,7 +28,7 @@ type PortalNavItem={key:string;label:string;to:string;icon:LucideIcon;show:boole
 function PortalShell({user,onLogout,children}:{user:User;onLogout:()=>void;children:ReactNode}){
  const location=useLocation();const [open,setOpen]=useState(false);const [spy,setSpy]=useState('overview');const [error,setError]=useState('');
  const groups:{title:string;items:PortalNavItem[]}[]=[
-  {title:'My account',items:[{key:'overview',label:'Dashboard',to:'/portal#overview',icon:LayoutDashboard,show:true},{key:'loans',label:'Apply for a loan',to:'/portal#loans',icon:HandCoins,show:true},{key:'finances',label:'My loan applications',to:'/portal#finances',icon:WalletCards,show:true}]},
+  {title:'My account',items:[{key:'overview',label:'Dashboard',to:'/portal#overview',icon:LayoutDashboard,show:true},{key:'loans',label:'Apply for a loan',to:'/portal#loans',icon:HandCoins,show:true},{key:'finances',label:'My loans',to:'/portal#finances',icon:WalletCards,show:true}]},
   {title:'Help',items:[{key:'support',label:'Support tickets',to:'/portal#support',icon:MessageCircle,show:true},{key:'account-link',label:'Account link',to:'/portal#account-link',icon:Link2,show:showLink}]},
  ];
  // Scroll to the section named in the URL.

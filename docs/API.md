@@ -224,3 +224,30 @@ Staff routes (under `/api/staff/loan-applications`, which already requires `loan
 Only staff of the request's own branch can convert or decline (`403 FORBIDDEN` for another branch of the same institution, `404` outside the caller's scope). A closed request returns `409 CLOSED`; a wrong `expectedSequence` returns `409 STALE`. Conversion can also return `404 CUSTOMER`, `409 INACTIVE`, `409 REVISION` or `409 TERMS`, in which case nothing is written.
 
 Storage: migration `040_portal_loan_requests.sql` adds `portal_loan_requests`, the append-only `portal_loan_request_events`, a per-institution reference sequence, and the permissions `portal_loan_requests.read` and `portal_loan_requests.manage` (granted to every role that already holds `loan_applications.create`). Triggers keep what the applicant asked for immutable, allow exactly one outcome per request, require each event to match the request's state and its actor to be the applicant or active staff of the branch, and forbid deletion.
+
+## Loan accounts (schema 41)
+
+Development-only, mounted with the loan-application router under `/api/staff/loan-applications`. Staff session required. All amounts are decimal strings with two places. Fictional data; not production-ready.
+
+Permissions (granted to `ADMIN` by the migration; assign to other roles in Roles & permissions): `loan_accounts.read`, `loan_accounts.disburse.request`, `loan_accounts.disburse.approve`, `loan_accounts.collect`, `loan_accounts.reverse`. Every call also needs `loan_applications.read` and `customers.read`. Reads follow application visibility (institution, branch unless `loan_applications.read.all`, customer scope); writes are limited to staff of the record's own branch.
+
+Disbursement (maker-checker):
+
+- `GET /disbursements` returns `ready` (approved sanctions that are not cancelled, have no account and no open request, each with `plan` for a pay-out today or `blocked: {code, message}`), `pending` requests and the 20 most recent `decided` requests.
+- `POST /disbursements` `{sanctionId, method: CASH|BANK_TRANSFER|CHEQUE, instrumentReference, remarks, idempotencyKey}` records a request for the full sanctioned principal. `201` created, `200` replay of the same key. Errors: `400 INVALID`/`REFERENCE` (non-cash needs a reference), `404 NOT_FOUND`, `409 CANCELLED`, `EXPIRED`, `DISBURSED`, `PENDING`, `IDEMPOTENCY`, `422 UNSUPPORTED`/`DATE_DEPENDENT`.
+- `POST /disbursements/:id/decision` `{decision: APPROVE|REJECT|WITHDRAW, remarks}`. `APPROVE` and `REJECT` need `loan_accounts.disburse.approve` and a different person from the maker (`403 SELF_APPROVAL`); `REJECT` needs a reason; `WITHDRAW` is for the maker only (`403 NOT_MAKER`). A decided request returns `409 DECIDED`; the same person repeating the same decision gets `200`.
+- Approval, in one transaction, records the decision, opens loan account `LN-nnnnnnn` dated today and writes its schedule. The schedule comes from the same engine as the sanction, starting on the pay-out date; each installment's principal and interest must equal the sanctioned figures, so only due dates move. The approved sanction is never modified.
+- After a request is open the sanction cannot be cancelled (`409 DISBURSEMENT_PENDING`); after pay-out it cannot be cancelled and the application's status cannot change (`409 DISBURSED`).
+
+Accounts and repayments:
+
+- `GET /accounts?status=ALL|ACTIVE|OVERDUE|CLOSED` lists up to 200 accounts with `outstanding`, `overdue`, `nextDue`, `status` and institution/branch `totals`. `GET /accounts/:id` adds `schedule` (per installment: due, paid, outstanding, status `PAID|OVERDUE|DUE|PARTIAL|UPCOMING`), `repayments` with their `allocations` and any `reversal`, plus `canCollect` and per-receipt `canReverse`.
+- Balances and statuses are derived on every read from the schedule and the allocations of receipts that were not reversed. Nothing is stored as a running balance. Dates use the server's UTC date.
+- `POST /accounts/:id/repayments` `{amount, method: CASH|UPI|BANK_TRANSFER|CHEQUE, instrumentReference, remarks, idempotencyKey}` posts receipt `RCP-nnnnnnn` dated today and allocates it in schedule order, interest before principal. Errors: `400 INVALID`/`REFERENCE`, `409 EXCEEDS` (more than the outstanding balance), `CLOSED`, `IDEMPOTENCY`.
+- `POST /accounts/:id/repayments/:repaymentId/reverse` `{reason}` needs `loan_accounts.reverse` and a different person from the poster (`403 SELF_REVERSAL`). Only the latest unreversed receipt can be reversed (`409 NOT_LATEST`). The receipt and its allocations stay on record.
+
+Limits of this version: one full pay-out per sanction; monthly products without fees or charge rules; no penalties, late fees, prepayment rebate, foreclosure, write-off, rescheduling, back-dated entries or accounting ledger. Paying ahead settles future installments at their scheduled interest.
+
+Customer portal: each item of `GET /api/portal/loan-requests` now also carries `loanAccount` (or `null`): `{accountNo, principal, totalInterest, disbursedOn, status, outstanding, overdue, totalPaid, nextDue, schedule[], payments[]}`. It contains no staff names, remarks or reversal reasons. `application.stage` gains `DISBURSED` and `REPAID`. The link from a portal account to a loan is the staff decision that converted that account's request for a customer record.
+
+Database: tables `loan_disbursement_requests`, `loan_disbursement_decisions`, `loan_accounts`, `loan_account_installments`, `loan_repayments`, `loan_repayment_allocations`, `loan_repayment_reversals` and two sequence tables. All seven record tables refuse UPDATE and DELETE. Triggers also enforce maker-checker, branch membership, one open request and one account per sanction, no over-allocation of a receipt or an installment, and newest-first second-person reversal, independently of the API. Each action appends a `loan_application_audit` row.

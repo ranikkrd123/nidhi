@@ -4,11 +4,12 @@ import axios from 'axios';
 import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 import {zodResolver} from '@hookform/resolvers/zod';
-import {ArrowRight,ArrowLeft,LockKeyhole,LogOut,Plus,ShieldCheck,UsersRound,X,PenLine,LayoutDashboard,Landmark,HandCoins,ClipboardList,ClipboardCheck,Menu,ArrowUpRight,Globe,KeyRound,Inbox,type LucideIcon} from 'lucide-react';
+import {ArrowRight,ArrowLeft,LockKeyhole,LogOut,Plus,ShieldCheck,UsersRound,X,PenLine,LayoutDashboard,Landmark,HandCoins,ClipboardList,ClipboardCheck,Menu,ArrowUpRight,Globe,KeyRound,Inbox,type LucideIcon,WalletCards} from 'lucide-react';
 import {PublicHeader,PublicFooter} from './Public';
 import './staff.css';
 import {StaffCustomers} from './StaffCustomers';
 import {LoanProducts} from './LoanProducts';
+import {LoanAccounts} from './LoanAccounts';
 import {LoanApplications} from './LoanApplications';
 import {RolePermissions} from './RolePermissions';
 type Staff={id:number;fullName:string;email:string;companyId:number;branchId:number|null;status:string;roles:string[];permissions:string[]};
@@ -25,17 +26,17 @@ type NavItem={key:string;label:string;to:string;icon:LucideIcon;show:boolean};
 function StaffShell({staff,onLogout,children}:{staff:Staff;onLogout:()=>void;children:ReactNode}){
  const location=useLocation();const [open,setOpen]=useState(false);const [spy,setSpy]=useState('overview');const [error,setError]=useState('');
  const has=(...codes:string[])=>codes.every(c=>staff.permissions.includes(c));
- const onApplications=location.pathname==='/staff/loan-applications';
+ const onApplications=location.pathname==='/staff/loan-applications',onAccounts=location.pathname==='/staff/loan-accounts';
  const groups:{title:string;items:NavItem[]}[]=[
   {title:'Workspace',items:[{key:'overview',label:'Dashboard',to:'/staff#overview',icon:LayoutDashboard,show:true}]},
   {title:'People',items:[{key:'staff-directory',label:'Staff & access',to:'/staff#staff-directory',icon:UsersRound,show:true},{key:'roles-permissions',label:'Roles & permissions',to:'/staff#roles-permissions',icon:KeyRound,show:has('roles.read')},{key:'customers',label:'Customers & KYC',to:'/staff#customers',icon:Landmark,show:has('customers.read')}]},
-  {title:'Lending',items:[{key:'loan-products',label:'Loan products',to:'/staff#loan-products',icon:HandCoins,show:has('loan_products.read')},{key:'applications',label:'Loan applications',to:'/staff/loan-applications',icon:ClipboardList,show:has('loan_applications.read','customers.read')},{key:'portal-loan-requests',label:'Portal loan requests',to:'/staff/loan-applications#portal-loan-requests',icon:Inbox,show:has('loan_applications.read','customers.read','portal_loan_requests.read')},{key:'sanction-approval-queue',label:'Sanction approvals',to:'/staff/loan-applications#sanction-approval-queue',icon:ClipboardCheck,show:has('loan_applications.read','customers.read','sanctions.read','sanctions.approve')}]},
+  {title:'Lending',items:[{key:'loan-products',label:'Loan products',to:'/staff#loan-products',icon:HandCoins,show:has('loan_products.read')},{key:'applications',label:'Loan applications',to:'/staff/loan-applications',icon:ClipboardList,show:has('loan_applications.read','customers.read')},{key:'portal-loan-requests',label:'Portal loan requests',to:'/staff/loan-applications#portal-loan-requests',icon:Inbox,show:has('loan_applications.read','customers.read','portal_loan_requests.read')},{key:'sanction-approval-queue',label:'Sanction approvals',to:'/staff/loan-applications#sanction-approval-queue',icon:ClipboardCheck,show:has('loan_applications.read','customers.read','sanctions.read','sanctions.approve')},{key:'loan-accounts',label:'Loan accounts',to:'/staff/loan-accounts',icon:WalletCards,show:has('loan_applications.read','customers.read','loan_accounts.read')}]},
  ];
  // Scroll to the section named in the URL once it has rendered (sections load their data asynchronously).
  useEffect(()=>{const id=location.hash.slice(1);if(!id)return;const timers=[0,200,700].map(ms=>window.setTimeout(()=>document.getElementById(id)?.scrollIntoView({block:'start'}),ms));return()=>timers.forEach(t=>window.clearTimeout(t))},[location.pathname,location.hash]);
  // Highlight the dashboard section currently in view.
- useEffect(()=>{if(onApplications)return;const ids=['overview','staff-directory','roles-permissions','customers','loan-products'];const update=()=>{let current=ids[0];for(const id of ids){const el=document.getElementById(id);if(el&&el.getBoundingClientRect().top<=140)current=id}setSpy(current)};update();window.addEventListener('scroll',update,{passive:true});return()=>window.removeEventListener('scroll',update)},[onApplications]);
- const active=(item:NavItem)=>onApplications?(['#sanction-approval-queue','#portal-loan-requests'].includes(location.hash)?'#'+item.key===location.hash:item.key==='applications'):item.key===spy;
+ useEffect(()=>{if(onApplications||onAccounts)return;const ids=['overview','staff-directory','roles-permissions','customers','loan-products'];const update=()=>{let current=ids[0];for(const id of ids){const el=document.getElementById(id);if(el&&el.getBoundingClientRect().top<=140)current=id}setSpy(current)};update();window.addEventListener('scroll',update,{passive:true});return()=>window.removeEventListener('scroll',update)},[onApplications,onAccounts]);
+ const active=(item:NavItem)=>onAccounts?item.key==='loan-accounts':onApplications?(['#sanction-approval-queue','#portal-loan-requests'].includes(location.hash)?'#'+item.key===location.hash:item.key==='applications'):item.key===spy;
  async function logout(){try{setError('');await axios.post('/api/staff/logout',{});onLogout()}catch(e){setError(message(e))}}
  return <div className="staff-shell">
   <a className="staff-skip" href="#staff-main">Skip to content</a>
@@ -51,4 +52,4 @@ function StaffShell({staff,onLogout,children}:{staff:Staff;onLogout:()=>void;chi
   <div className="staff-shell-main" id="staff-main">{children}</div>
  </div>
 }
-export function StaffPortal(){const location=useLocation();const [staff,setStaff]=useState<Staff|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');useEffect(()=>{axios.get('/api/staff/me').then(r=>setStaff(r.data.staff)).catch(e=>{if(!axios.isAxiosError(e)||e.response?.status!==401)setError('Staff service unavailable. Please refresh.')}).finally(()=>setLoading(false))},[]);if(!loading&&staff)return <div className="public staff-page staff-signed-in"><StaffShell staff={staff} onLogout={()=>setStaff(null)}>{location.pathname==='/staff/loan-applications'?<LoanApplications staff={staff}/>:<StaffDashboard staff={staff}/>}</StaffShell></div>;return <div className="public staff-page"><PublicHeader/>{loading?<div className="staff-empty staff-loading">Loading staff portal…</div>:<>{error&&<div className="staff-error">{error}</div>}<Login onLogin={setStaff}/></>}<PublicFooter/></div>}
+export function StaffPortal(){const location=useLocation();const [staff,setStaff]=useState<Staff|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');useEffect(()=>{axios.get('/api/staff/me').then(r=>setStaff(r.data.staff)).catch(e=>{if(!axios.isAxiosError(e)||e.response?.status!==401)setError('Staff service unavailable. Please refresh.')}).finally(()=>setLoading(false))},[]);if(!loading&&staff)return <div className="public staff-page staff-signed-in"><StaffShell staff={staff} onLogout={()=>setStaff(null)}>{location.pathname==='/staff/loan-applications'?<LoanApplications staff={staff}/>:location.pathname==='/staff/loan-accounts'?<LoanAccounts staff={staff}/>:<StaffDashboard staff={staff}/>}</StaffShell></div>;return <div className="public staff-page"><PublicHeader/>{loading?<div className="staff-empty staff-loading">Loading staff portal…</div>:<>{error&&<div className="staff-error">{error}</div>}<Login onLogin={setStaff}/></>}<PublicFooter/></div>}
