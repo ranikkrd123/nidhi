@@ -9,3 +9,4 @@ server/data/
 database/nidhi_db.sql
 test-results/
 database/hostinger_import.sql
+startup-error.log
