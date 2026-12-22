@@ -56,12 +56,34 @@ const close = (row: Row, status: string, applicationId: number | null = null) =>
   if (db.prepare("UPDATE portal_loan_requests SET status=?,sequence=sequence+1,application_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='SUBMITTED' AND sequence=?").run(status, applicationId, row.id, row.sequence).changes !== 1) fail(409, 'STALE', 'This request changed. Refresh and try again.');
 };
 
+export type CustomerStage = 'OPENED' | 'IN_REVIEW' | 'DOCUMENTS_NEEDED' | 'FINAL_REVIEW' | 'APPROVED' | 'NOT_APPROVED' | 'CLOSED';
+/**
+ * The applicant's view of an application's progress. It deliberately carries no amounts, terms,
+ * remarks or staff identities beyond what the applicant submitted: an approval is reported as a
+ * fact only, and a cancelled approval returns the application to review.
+ */
+export function customerStage(status: string, sanction: 'NONE' | 'ACTIVE' | 'CANCELLED'): {stage: CustomerStage; step: number; label: string; detail: string} {
+  if (status === 'REJECTED') return {stage: 'NOT_APPROVED', step: 4, label: 'Not approved', detail: 'The branch did not approve this application. Contact the branch for details.'};
+  if (status === 'CANCELLED') return {stage: 'CLOSED', step: 4, label: 'Closed', detail: 'This application was closed without a decision.'};
+  if (sanction === 'ACTIVE') return {stage: 'APPROVED', step: 4, label: 'Approved by the branch', detail: 'The branch approved this application. No money has been paid out; the branch will contact you about the terms and next steps.'};
+  if (status === 'DOCUMENTS_REQUIRED') return {stage: 'DOCUMENTS_NEEDED', step: 3, label: 'Documents needed', detail: 'The branch needs more documents from you. Please contact or visit the branch.'};
+  if (status === 'READY_FOR_REVIEW') return {stage: 'FINAL_REVIEW', step: 3, label: 'Final review', detail: sanction === 'CANCELLED' ? 'An earlier approval was withdrawn and the application is being reviewed again.' : 'The branch has finished its checks and is making a decision.'};
+  if (status === 'UNDER_REVIEW' || status === 'DOCUMENTS_SUBMITTED' || status === 'SUBMITTED') return {stage: 'IN_REVIEW', step: 3, label: 'Under review', detail: 'The branch is reviewing this application.'};
+  return {stage: 'OPENED', step: 2, label: 'Application opened', detail: 'The branch opened an application from your request and is preparing it for review.'};
+}
+function applicationProgress(applicationId: number) {
+  const application = db.prepare('SELECT reference,status,updated_at AS updatedAt FROM loan_applications WHERE id=?').get(applicationId) as {reference: string; status: string; updatedAt: string};
+  const sanction = db.prepare('SELECT s.id,c.id AS cancelled FROM approved_sanctions s LEFT JOIN approved_sanction_cancellations c ON c.approved_sanction_id=s.id WHERE s.application_id=?').get(applicationId) as {id: number; cancelled: number | null} | undefined;
+  const last = db.prepare('SELECT max(created_at) AS at FROM loan_application_status_history WHERE application_id=?').get(applicationId) as {at: string | null};
+  return {reference: application.reference, ...customerStage(application.status, !sanction ? 'NONE' : sanction.cancelled ? 'CANCELLED' : 'ACTIVE'), updatedAt: utc(last.at || application.updatedAt)};
+}
+
 /** What the applicant sees: no staff identities, and a reason only when the request was declined. */
 function forApplicant(row: Row) {
   const branch = db.prepare('SELECT b.name,c.legal_name AS institution FROM branches b JOIN companies c ON c.id=b.company_id WHERE b.id=?').get(row.branchId) as {name: string; institution: string};
   const declined = row.status === 'DECLINED' ? db.prepare("SELECT reason FROM portal_loan_request_events WHERE request_id=? AND action='DECLINED'").get(row.id) as {reason: string} | undefined : undefined;
   const application = row.applicationId ? db.prepare('SELECT reference FROM loan_applications WHERE id=?').get(row.applicationId) as {reference: string} : undefined;
-  return {id: row.id, reference: row.reference, branchName: branch.name, institution: branch.institution, productName: row.productName, principal: row.principal, termCount: row.termCount, purpose: row.purpose, contactPhone: row.contactPhone, status: row.status, sequence: row.sequence, declineReason: declined?.reason ?? null, applicationReference: application?.reference ?? null, createdAt: utc(row.createdAt), updatedAt: utc(row.updatedAt)};
+  return {id: row.id, reference: row.reference, branchName: branch.name, institution: branch.institution, productName: row.productName, principal: row.principal, termCount: row.termCount, purpose: row.purpose, contactPhone: row.contactPhone, status: row.status, sequence: row.sequence, declineReason: declined?.reason ?? null, applicationReference: application?.reference ?? null, application: row.applicationId ? applicationProgress(row.applicationId) : null, createdAt: utc(row.createdAt), updatedAt: utc(row.updatedAt)};
 }
 
 export function portalLoanRequestRouter(requireUser: RequestHandler) {

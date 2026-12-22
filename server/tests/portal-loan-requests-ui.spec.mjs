@@ -44,6 +44,12 @@ test('customer sends loan requests from the portal and staff convert or decline 
     try { db.pragma('busy_timeout = 10000'); db.prepare("INSERT INTO customers(company_id,branch_id,customer_no,full_name,status,lifecycle_state) VALUES(1,1,'PLR-UI-1','Fictional Matching Customer','ACTIVE','ACTIVE')").run(); } finally { db.close(); }
     expect([200, 201]).toContain((await customer.request.post(`${base}/api/portal/register`, {data: {fullName: 'Fictional Applicant', email: 'fictional-applicant@finora.test', password: 'FictionalPass!2026'}})).status());
 
+    // Before any request: the finances card says so and lists what is not connected.
+    await customer.goto(`${base}/portal`); await customer.getByRole('heading', {name: 'Welcome, Fictional.'}).waitFor();
+    const finances = customer.getByRole('region', {name: 'Your finances'});
+    await expect(finances.getByText('No loan applications yet')).toBeVisible();
+    await expect(finances.getByRole('heading', {name: 'Not available yet'})).toBeVisible();
+    for (const name of ['Repayments', 'Deposits', 'Statements']) await expect(finances.locator('.feature-row').filter({hasText: name})).toBeVisible();
     // Customer: open the form from the sidebar; empty submit shows field errors and sends nothing.
     await customer.goto(`${base}/portal`); await customer.getByRole('heading', {name: 'Welcome, Fictional.'}).waitFor();
     await customer.getByRole('complementary', {name: 'Customer navigation'}).getByRole('link', {name: 'Apply for a loan'}).click();
@@ -118,6 +124,23 @@ test('customer sends loan requests from the portal and staff convert or decline 
     await expect(mineSecond).toContainText('Declined'); await expect(mineSecond).toContainText('Reason: Fictional: income proof missing');
     await expect(card).not.toContainText('Demo Administrator');
     if (shots) { await card.scrollIntoViewIfNeeded(); await card.screenshot({path: join(shots, 'loan-request-outcomes.png')}); }
+    // Finances card: the application opened by staff is tracked; declined and withdrawn requests are not applications.
+    const tracked = finances.getByRole('listitem').filter({hasText: 'LAPP-0000001'});
+    await expect(tracked).toContainText('Fictional Personal Loan'); await expect(tracked).toContainText('Application opened'); await expect(tracked).toContainText('₹40,000.50 over 24 periods');
+    await expect(finances.getByRole('list', {name: /Progress of application LAPP-0000001: step 2 of 4/})).toBeVisible();
+    await expect(finances).not.toContainText('PLR-0000002');
+    // Staff move the application on; Refresh shows the new stage without internal remarks.
+    const appId = (await (await staff.request.get(`${base}/api/staff/loan-applications`)).json()).applications[0].id;
+    const move = async (expectedStatus, newStatus) => expect((await staff.request.post(`${base}/api/staff/loan-applications/${appId}/transition`, {data: {expectedStatus, newStatus, remarks: 'Fictional internal remark'}})).status()).toBe(200);
+    await move('DRAFT', 'SUBMITTED'); await move('SUBMITTED', 'UNDER_REVIEW');
+    await finances.getByRole('button', {name: 'Refresh loan applications'}).click();
+    await expect(tracked).toContainText('Under review'); await expect(finances.getByRole('status')).toContainText('Updated at');
+    await move('UNDER_REVIEW', 'DOCUMENTS_REQUIRED');
+    await finances.getByRole('button', {name: 'Refresh loan applications'}).click();
+    await expect(tracked).toContainText('Documents needed'); await expect(tracked).toContainText('The branch needs more documents from you');
+    await expect(finances).not.toContainText('Fictional internal remark'); await expect(finances).not.toContainText('Demo Administrator');
+    expect(await serious(customer, '[aria-label="Your finances"]')).toEqual([]);
+    if (shots) { await finances.scrollIntoViewIfNeeded(); await finances.screenshot({path: join(shots, 'finances-card.png')}); }
     // Mobile: no sideways scrolling.
     await customer.setViewportSize({width: 390, height: 844}); await customer.reload(); await card.scrollIntoViewIfNeeded();
     expect(await customer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);

@@ -193,6 +193,41 @@ describe('customer portal loan requests', () => {
     await rejected(() => applicant.post(`${portalBase}/${made.id}/withdraw`).send({expectedSequence: 2}), 409, 'CLOSED');
   });
 
+  it('reports application progress to the applicant without remarks, staff or other customers\' data', async () => {
+    const made = (await submit(applicant)).body.request;
+    expect((await applicant.get(portalBase)).body.requests[0].application).toBeNull();
+    const converted = await convert(officer, made.id); expect(converted.status).toBe(201);
+    const id = converted.body.application.id as number;
+    const seen = async () => (await applicant.get(portalBase)).body.requests[0].application;
+    expect(await seen()).toMatchObject({reference: converted.body.application.reference, stage: 'OPENED', step: 2, label: 'Application opened'});
+    const move = async (from: string, to: string) => expect((await admin.post(staffBase + '/' + id + '/transition').send({expectedStatus: from, newStatus: to, remarks: 'Fictional internal remark'})).status).toBe(200);
+    await move('DRAFT', 'SUBMITTED'); expect((await seen()).stage).toBe('IN_REVIEW');
+    await move('SUBMITTED', 'UNDER_REVIEW'); expect(await seen()).toMatchObject({stage: 'IN_REVIEW', step: 3});
+    await move('UNDER_REVIEW', 'DOCUMENTS_REQUIRED'); expect((await seen()).stage).toBe('DOCUMENTS_NEEDED');
+    await move('DOCUMENTS_REQUIRED', 'DOCUMENTS_SUBMITTED'); await move('DOCUMENTS_SUBMITTED', 'UNDER_REVIEW');
+    await move('UNDER_REVIEW', 'REJECTED');
+    const final = await seen();
+    expect(final).toMatchObject({stage: 'NOT_APPROVED', step: 4, label: 'Not approved'});
+    expect(Object.keys(final).sort()).toEqual(['detail', 'label', 'reference', 'stage', 'step', 'updatedAt']);
+    expect(JSON.stringify((await applicant.get(portalBase)).body)).not.toMatch(/Fictional internal remark|Demo Administrator|customer_id|PLR-1"/);
+    // Someone else's portal account sees nothing of it.
+    expect((await stranger.get(portalBase)).body.requests).toEqual([]);
+  });
+
+  it('maps every application status and sanction state to a customer stage', async () => {
+    const {customerStage} = await import('./portal-loan-requests.js');
+    const stage = (status: string, sanction: 'NONE' | 'ACTIVE' | 'CANCELLED' = 'NONE') => customerStage(status, sanction).stage;
+    expect(['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'DOCUMENTS_REQUIRED', 'DOCUMENTS_SUBMITTED', 'READY_FOR_REVIEW', 'REJECTED', 'CANCELLED'].map(s => stage(s))).toEqual(['OPENED', 'IN_REVIEW', 'IN_REVIEW', 'DOCUMENTS_NEEDED', 'IN_REVIEW', 'FINAL_REVIEW', 'NOT_APPROVED', 'CLOSED']);
+    expect(stage('READY_FOR_REVIEW', 'ACTIVE')).toBe('APPROVED');
+    expect(customerStage('READY_FOR_REVIEW', 'ACTIVE').detail).toMatch(/No money has been paid out/);
+    // A cancelled approval is never shown as approved; a closed or rejected application wins over any sanction.
+    expect(stage('READY_FOR_REVIEW', 'CANCELLED')).toBe('FINAL_REVIEW');
+    expect(stage('UNDER_REVIEW', 'CANCELLED')).toBe('IN_REVIEW');
+    expect(stage('CANCELLED', 'ACTIVE')).toBe('CLOSED');
+    expect(stage('REJECTED', 'ACTIVE')).toBe('NOT_APPROVED');
+    expect(stage('SOMETHING_NEW')).toBe('OPENED');
+  });
+
   it('refuses conversion for a wrong, inactive or other-branch customer and for a stale sequence, writing nothing', async () => {
     const made = (await submit(applicant)).body.request;
     await rejected(() => convert(officer, made.id, 999999), 404, 'CUSTOMER');

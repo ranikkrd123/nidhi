@@ -75,3 +75,47 @@
 .loan-confirm{font-size:13px;font-weight:700;color:#234b39;align-self:center}
 .loan-request-list .link-actions{margin-top:10px}
 @media(max-width:700px){.loan-grid{grid-template-columns:1fr}.loan-card .customer-round-icon{display:none}}
+
+/* Your finances: loan application progress */
+.finance-card .portal-label{color:#2f6b47}
+.finance-card .customer-section-title p,.finance-muted{color:#4f6a59;line-height:1.6;font-size:13px}
+.finance-muted{margin-top:14px}
+.finance-refresh{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #cfe0d1;border-radius:7px;color:#3f6650;padding:8px 11px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap}
+.finance-refresh:hover:not(:disabled){background:#f1f7f0}
+.finance-refresh:disabled{opacity:.6;cursor:wait}
+.finance-refresh:focus-visible{outline:2px solid #1e4d39;outline-offset:2px}
+.finance-checked{font-size:12px;color:#2f6b47;margin-top:6px}
+.finance-checked:empty{display:none}
+.finance-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;padding:26px 8px 10px;color:#3f7d57;font-size:13px}
+.finance-empty b{color:#2c5541;font-size:14px}
+.finance-empty span{color:#4f6a59;line-height:1.6}
+.finance-empty a{color:#1e4d39;font-weight:700;text-decoration:underline;margin-top:4px}
+.finance-list{list-style:none;margin:10px 0 0;padding:0}
+.finance-list>li{border-top:1px solid #eff3ef;padding:16px 0}
+.finance-list>li:first-child{border-top:0}
+.finance-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.finance-head b{display:block;font-size:14px;color:#2c5541}
+.finance-head div span{display:block;font-size:12px;color:#4f6a59;margin-top:3px}
+.finance-stage{font-size:11px;font-weight:700;border-radius:20px;padding:4px 10px;text-align:center;color:#7a5310;background:#fdf3dc}
+.finance-stage.is-good{color:#1f5c39;background:#e3f3e5}
+.finance-stage.is-ended{color:#4a5a50;background:#eceff0}
+.finance-stage.is-action{color:#8f2f25;background:#fdecea}
+.finance-terms{font-size:13px;color:#4f6a59;margin-top:8px}
+.finance-steps{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.finance-steps li{position:relative;font-size:11px;line-height:1.35;color:#4f6a59;text-align:center;padding-top:30px}
+.finance-steps li span{position:absolute;top:0;left:50%;transform:translateX(-50%);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:#fff;border:2px solid #c9d8cc;color:#4f6a59;z-index:1}
+.finance-steps li::before{content:'';position:absolute;top:11px;left:-50%;width:100%;height:2px;background:#d9e5db}
+.finance-steps li:first-child::before{display:none}
+.finance-steps li.is-done span{background:#1e4d39;border-color:#1e4d39;color:#fff}
+.finance-steps li.is-done::before,.finance-steps li.is-current::before{background:#1e4d39}
+.finance-steps li.is-current{color:#1e4d39;font-weight:700}
+.finance-steps li.is-current span{border-color:#1e4d39;color:#1e4d39;box-shadow:0 0 0 3px #dcebdf}
+.finance-detail{font-size:13px;color:#365a47;line-height:1.6;background:#f6faf5;border-radius:7px;padding:10px 12px;margin-top:14px}
+.finance-list small{display:block;font-size:12px;color:#4f6a59;margin-top:8px}
+.finance-pending{margin-top:18px;border-top:1px solid #eff3ef;padding-top:16px}
+.finance-pending h3{font-size:14px;letter-spacing:0;margin:0;color:#2c5541}
+.finance-pending>p{font-size:12px;color:#4f6a59;line-height:1.5;margin-top:4px}
+.finance-pending .feature-row:first-of-type{margin-top:10px}
+.finance-pending .feature-row span{color:#365a47}
+.finance-pending .feature-row small{color:#4f6a59}
+.finance-pending .feature-row svg{color:#3f7d57}
