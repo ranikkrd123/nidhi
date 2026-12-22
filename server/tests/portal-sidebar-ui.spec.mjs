@@ -22,7 +22,7 @@ test('signed-in customer portal has a working left sidebar on desktop and mobile
  const r=await page.request.post(`${base}/api/portal/register`,{data:{fullName:'Fictional Customer',email:'fictional-customer@finora.test',password:'FictionalPass!2026'}});expect([200,201]).toContain(r.status());
  await page.goto(`${base}/portal`);await page.getByRole('heading',{name:'Welcome, Fictional.'}).waitFor();
  const nav=page.getByRole('complementary',{name:'Customer navigation'});
- for(const name of ['Dashboard','My finances','Support tickets','Account link','Calculators','Public website'])await expect(nav.getByRole('link',{name,exact:true})).toBeVisible();
+ for(const name of ['Dashboard','Apply for a loan','My finances','Support tickets','Account link','Public website'])await expect(nav.getByRole('link',{name,exact:true})).toBeVisible();
  await expect(nav.getByText('fictional-customer@finora.test')).toBeVisible();
  await expect(nav.getByRole('link',{name:'Dashboard'})).toHaveAttribute('aria-current','page');
  await expect(page.getByRole('button',{name:'Sign out'})).toHaveCount(1);

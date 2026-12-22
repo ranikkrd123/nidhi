@@ -6,7 +6,7 @@ import {db} from './database.js';
 import cookieParser from 'cookie-parser';
 import {portal} from './portal.js';
 import {demo} from './demo.js';
-import {staffRouter} from './staff.js';
+import {staffRouter, requireStaff} from './staff.js';
 import {z} from 'zod';
 import {indicativeEmi, indicativeFd, indicativeRd} from './calculations.js';
 import {existsSync} from 'node:fs';
@@ -19,6 +19,8 @@ app.use('/api/portal',portal);
 app.use('/api/staff',staffRouter);
 app.use('/api/demo',demo);
 app.get('/api/health',(_req,res)=>{try{db.prepare('SELECT 1').get(); res.json({status:'ok',database:'connected',engine:'sqlite',schemaVersion:db.pragma('user_version',{simple:true})});}catch{res.status(503).json({status:'not_ready',database:'unavailable'});}});
+// Calculators are internal staff tools: every calculator endpoint requires a staff session.
+app.use('/api/calculators',requireStaff);
 app.post('/api/calculators/emi',(req,res)=>{const schema=z.object({principal:z.number().positive().max(1000000000),annualPercent:z.number().min(0).max(100),months:z.number().int().min(1).max(600)}).strict(); const result=schema.safeParse(req.body); if(!result.success){res.status(400).json({error:'Invalid calculator inputs'});return;} const {principal,annualPercent,months}=result.data; const emi=indicativeEmi(principal,annualPercent,months); res.json({monthlyPayment:Math.round(emi*100)/100,totalPayment:Math.round(emi*months*100)/100,totalInterest:Math.round((emi*months-principal)*100)/100,disclaimer:'Indicative estimate only; actual schedule depends on product rules and rounding.'});});
 const depositSchema=z.object({amount:z.number().positive().max(1000000000),annualPercent:z.number().min(0).max(100),months:z.number().int().min(1).max(600)}).strict();
 app.post('/api/calculators/:kind',(req,res)=>{
