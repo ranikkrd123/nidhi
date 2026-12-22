@@ -56,8 +56,18 @@ test('tools pages are closed to the public and to portal customers, and open to 
     await expect(portal.getByRole('heading', {name: 'Calculators', level: 1})).toBeVisible();
     await expect(nav.getByRole('link', {name: 'Calculators', exact: true})).toHaveAttribute('aria-current', 'page');
     const estimate = portal.getByRole('region', {name: 'Your estimate'});
-    await portal.getByRole('button', {name: 'Calculate'}).click();
+    // The estimate appears without pressing anything, and follows the sliders.
     await expect(estimate).toContainText('Estimated monthly payment'); await expect(estimate).toContainText('8,884.88');
+    await portal.getByRole('slider', {name: 'Term slider'}).fill('24');
+    await expect(portal.getByLabel('Term (months)')).toHaveValue('24'); await expect(estimate).toContainText('4,707.35');
+    await portal.getByRole('slider', {name: 'Loan amount slider'}).fill('200000');
+    await expect(portal.getByLabel('Loan amount (₹)')).toHaveValue('200000'); await expect(estimate).toContainText('9,414.69');
+    if (shots) await portal.screenshot({path: join(shots, 'portal-calculators-emi.png'), fullPage: true});
+    // Typing a number moves the slider, and the Calculate button still works.
+    await portal.getByLabel('Loan amount (₹)').fill('100000'); await portal.getByLabel('Term (months)').fill('12');
+    await expect(portal.getByRole('slider', {name: 'Term slider'})).toHaveValue('12');
+    await portal.getByRole('button', {name: 'Calculate'}).click();
+    await expect(estimate).toContainText('8,884.88');
     await expect(estimate.getByRole('link', {name: /Apply for a loan/})).toBeVisible();
     await portal.getByRole('tab', {name: /Fixed deposit/}).click();
     await portal.getByLabel('Term (months)').fill('0'); await portal.getByRole('button', {name: 'Calculate'}).click();
