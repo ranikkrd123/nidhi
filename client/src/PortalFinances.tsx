@@ -44,6 +44,7 @@ export function PortalFinances() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState('');
+  const [branches, setBranches] = useState<string[]>([]);
 
   async function load(announce = false) {
     setBusy(true); setError('');
@@ -51,11 +52,15 @@ export function PortalFinances() {
     catch (e) { if (axios.isAxiosError(e) && e.response?.status === 404) setUnavailable(true); else setError('Could not load your loans. Please try again.'); setRequests(current => current ?? []); }
     finally { setBusy(false); }
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); axios.get('/api/portal/loan-requests/options').then(r => setBranches((r.data.branches as {branchName: string}[]).map(b => b.branchName))).catch(() => undefined); }, []);
 
   const loans = (requests ?? []).filter(r => r.loanAccount);
   const applications = (requests ?? []).filter(r => r.application && !r.loanAccount);
-  const waiting = (requests ?? []).filter(r => r.status === 'SUBMITTED').length;
+  const open = (requests ?? []).filter(r => r.status === 'SUBMITTED'), waiting = open.length;
+  // Name the branch whenever there is only one it can be; otherwise say which branch is meant.
+  const waitingAt = [...new Set(open.map(r => r.branchName))];
+  const waitingBranch = waitingAt.length === 1 ? waitingAt[0] : 'the branches you chose';
+  const anyBranch = branches.length === 1 ? branches[0] : 'the branch you apply to';
   return <section className="customer-card finance-card" aria-label="Your finances">
     <div className="customer-section-title"><div><div className="portal-label">YOUR FINANCES</div><h2>My loans</h2><p>Your loans, what is due next, and the progress of your applications.</p></div>
       {!unavailable && <button type="button" className="finance-refresh" onClick={() => load(true)} disabled={busy} aria-label="Refresh my loans"><RefreshCw size={15}/> Refresh</button>}</div>
@@ -63,7 +68,7 @@ export function PortalFinances() {
     <p className="finance-checked" role="status">{checked}</p>
     {requests === null ? <p className="finance-muted">Loading your loans…</p>
       : unavailable ? <p className="finance-muted">Loans are not available in this environment.</p>
-      : loans.length + applications.length === 0 ? <div className="finance-empty"><HandCoins size={22}/><b>No loans or applications yet</b><span>{waiting > 0 ? `You have ${waiting} loan request${waiting === 1 ? '' : 's'} waiting for the branch. An application appears here once the branch opens one.` : 'When a branch opens an application from your loan request, you can follow it here.'}</span>{waiting === 0 && <Link to="/portal#loans">Apply for a loan</Link>}</div>
+      : loans.length + applications.length === 0 ? <div className="finance-empty"><HandCoins size={22}/><b>No loans or applications yet</b><span>{waiting > 0 ? `You have ${waiting} loan request${waiting === 1 ? '' : 's'} waiting for ${waitingBranch}. An application appears here once ${waitingAt.length === 1 ? 'it opens' : 'a branch opens'} one.` : `When ${anyBranch} opens an application from your loan request, you can follow it here.`}</span>{waiting === 0 && <Link to="/portal#loans">Apply for a loan</Link>}</div>
       : <>
         {loans.length > 0 && <ul className="finance-list" aria-label="My loans">{loans.map(r => <Loan key={r.id} request={r}/>)}</ul>}
         {applications.length > 0 && <><h3 className="finance-sub">Applications in progress</h3><ul className="finance-list" aria-label="My loan applications">{applications.map(r => { const p = r.application!; return <li key={r.id}>

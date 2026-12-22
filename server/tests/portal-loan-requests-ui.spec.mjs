@@ -48,6 +48,8 @@ test('customer sends loan requests from the portal and staff convert or decline 
     await customer.goto(`${base}/portal`); await customer.getByRole('heading', {name: 'Welcome, Fictional.'}).waitFor();
     const finances = customer.getByRole('region', {name: 'Your finances'});
     await expect(finances.getByText('No loans or applications yet')).toBeVisible();
+    // Only one branch is offered, so the message names it.
+    await expect(finances.getByText('When North Demo Branch opens an application from your loan request, you can follow it here.')).toBeVisible();
     await expect(finances.getByRole('heading', {name: 'Not available yet'})).toBeVisible();
     for (const name of ['Deposits', 'Statements']) await expect(finances.locator('.feature-row').filter({hasText: name})).toBeVisible();
     // Customer: open the form from the sidebar; empty submit shows field errors and sends nothing.
@@ -79,6 +81,9 @@ test('customer sends loan requests from the portal and staff convert or decline 
     await expect(card.getByRole('listitem').filter({hasText: 'PLR-0000003'})).toContainText('Withdrawn');
     await expect(card.getByRole('button', {name: 'Send loan request'})).toBeVisible();
     expect(await serious(customer, '[aria-label="Apply for a loan"]')).toEqual([]);
+    // With requests waiting, the finances card names the branch they went to.
+    await finances.getByRole('button', {name: 'Refresh my loans'}).click();
+    await expect(finances.getByText('You have 2 loan requests waiting for North Demo Branch. An application appears here once it opens one.')).toBeVisible();
 
     // Staff: the queue shows the two open requests with the unverified-account warning.
     await staff.goto(`${base}/staff`); await staff.getByRole('heading', {name: /Welcome,/}).waitFor();
