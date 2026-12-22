@@ -26,3 +26,42 @@
 .reassignment-form textarea{min-height:76px}
 .reassignment-form [aria-invalid="true"]{border-color:#c4584d}
 .reassignment-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+/* Loan applications page layout: register first, then queues and team panels as separate cards. */
+.applications-page .application-breadcrumb{margin-bottom:22px}
+.applications-page .application-page-head{margin-bottom:22px;flex-wrap:wrap}
+.applications-page .application-list{padding:24px}
+.applications-page .application-list .staff-table-title h2{font-size:20px;letter-spacing:-.4px;margin:6px 0 4px}
+.applications-page .application-filter-grid{grid-template-columns:minmax(0,2fr) repeat(5,minmax(0,1fr));gap:12px;margin:18px 0 0;padding:16px;background:#f6faf5;border:1px solid #e3ede2;border-radius:10px}
+.applications-page .application-filter-grid label{margin:0;min-width:0}
+.applications-page .application-filter-grid input,.applications-page .application-filter-grid select{min-width:0;padding:10px 11px}
+.application-filter-foot{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:12px 0 14px}
+.application-filter-foot .application-assigned-filter{margin:0}
+.application-filter-foot>span{margin-left:auto;font-size:13px;color:#47654f;font-weight:600}
+.application-clear{border:0;background:none;padding:0;color:#245f39;font-size:13px;font-weight:700;text-decoration:underline;cursor:pointer}
+.applications-page .application-list .staff-table-wrap th{white-space:nowrap}
+.application-group-head{margin:34px 0 14px}
+.applications-page .application-group-head h2{font-size:22px;letter-spacing:-.5px;margin:6px 0 4px;color:#1d4b37}
+.application-group-head p{font-size:14px;color:#47654f;margin:0}
+.application-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch;margin-top:16px}
+.application-panel{background:#fff;border:1px solid #e3ebe3;border-radius:12px;padding:22px;box-shadow:0 5px 18px #27423308;min-width:0}
+.application-panel:only-child,.application-panel:has(table),.application-panel:has(ul),.application-panel:has(ol),.application-panel:has(form),.application-panel:has(select),.application-panel:has(textarea){grid-column:1/-1}
+.application-panel>section{border:0;margin:0;padding:0;background:none;box-shadow:none;border-radius:0}
+.applications-page .application-panel>section>h2{font-size:18px;letter-spacing:-.3px;margin:0 0 6px;color:#1d4b37}
+.application-panel>section>p{font-size:13.5px;line-height:1.55;color:#47654f;margin:0 0 14px}
+.application-panel>section>button{margin:0 8px 8px 0}
+.application-panel .staff-table-wrap{margin-top:8px}
+.applications-page .portal-request-queue{margin-top:0}
+@media(max-width:1250px){.applications-page .application-filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.applications-page .application-filter-grid label:first-child{grid-column:1/-1}}
+@media(max-width:900px){.application-panels{grid-template-columns:1fr}}
+@media(max-width:640px){.applications-page .application-filter-grid{grid-template-columns:1fr}.applications-page .application-list{padding:16px}.application-panel{padding:16px}.application-filter-foot>span{margin-left:0;width:100%}}
+/* Opened panels (queues, workload, policy): consistent headings, fields and spacing. */
+.applications-page .application-panel h3,.applications-page .application-panel h4,.applications-page .application-panel section section>h2{font-size:15px;font-weight:700;letter-spacing:0;margin:12px 0 6px;color:#1d4b37}
+.application-panel section section,.application-panel>section>div{border-top:1px solid #e7efe8;margin-top:16px;padding-top:14px}
+.application-panel p{font-size:13.5px;line-height:1.55;color:#47654f;margin:0 0 10px}
+.application-panel label{display:block;font-size:13px;font-weight:700;color:#31583e;margin:10px 0}
+.application-panel textarea,.application-panel select,.application-panel input:not([type=checkbox]):not([type=radio]){display:block;width:100%;max-width:560px;margin-top:6px;padding:10px 11px;border:1px solid #bdcfbf;border-radius:7px;background:#fff;color:#234631;font-size:14px;font-family:inherit;font-weight:400}
+.application-panel textarea{min-height:72px}
+.application-panel button{margin:4px 8px 8px 0}
+.application-panel ul,.application-panel ol{padding-left:18px;margin:8px 0;font-size:13.5px;color:#355443}
+.application-panel li{margin-bottom:8px}
