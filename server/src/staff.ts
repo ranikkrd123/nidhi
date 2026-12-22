@@ -4,8 +4,8 @@ import rateLimit from 'express-rate-limit';
 import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
-import {existsSync,readFileSync,writeFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {dirname,resolve} from 'node:path';
 import {z} from 'zod';
 import {db} from './database.js';
 import {staffRepo,StaffIdentity} from './staff-repository.js';
@@ -23,6 +23,7 @@ import {loanApplicationRouter} from './loan-applications.js';
 import {mountRoleSettings} from './role-settings.js';
 const keyPath=resolve('data/staff-jwt-secret');
 if(process.env.NODE_ENV==='production'&&!process.env.JWT_SECRET)throw new Error('JWT_SECRET required in production');
+if(!process.env.JWT_SECRET&&!existsSync(keyPath)){mkdirSync(dirname(keyPath),{recursive:true});}
 if(!process.env.JWT_SECRET&&!existsSync(keyPath))writeFileSync(keyPath,randomBytes(48).toString('hex'),{mode:0o600,flag:'wx'});
 const secret=process.env.JWT_SECRET||readFileSync(keyPath,'utf8');
 const name='finora_staff';const cookie={httpOnly:true,sameSite:'strict' as const,secure:process.env.NODE_ENV==='production',path:'/',maxAge:8*60*60*1000};

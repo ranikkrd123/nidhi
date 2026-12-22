@@ -4,14 +4,15 @@ import rateLimit from 'express-rate-limit';
 import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import {createHash, randomBytes} from 'node:crypto';
-import {existsSync, readFileSync, writeFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {dirname, resolve} from 'node:path';
 import {z} from 'zod';
 import {db} from './database.js';
 
 // Local development key, generated once with restricted permissions. Production requires a managed secret.
 const secretPath=resolve('data/portal-jwt-secret');
-if(!existsSync(secretPath)) writeFileSync(secretPath,randomBytes(48).toString('hex'),{mode:0o600,flag:'wx'});
+// The data folder only exists by default when the database also lives there, so create it on demand.
+if(!process.env.JWT_SECRET&&!existsSync(secretPath)){mkdirSync(dirname(secretPath),{recursive:true});writeFileSync(secretPath,randomBytes(48).toString('hex'),{mode:0o600,flag:'wx'});}
 const secret=process.env.JWT_SECRET || readFileSync(secretPath,'utf8');
 const cookieName='finora_portal';
 const cookieOptions={httpOnly:true,sameSite:'strict' as const,secure:process.env.NODE_ENV==='production',path:'/',maxAge:8*60*60*1000};
